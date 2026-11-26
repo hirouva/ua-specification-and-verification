@@ -16,27 +16,44 @@ class Verdict:
     result: str
 
 
-def check(model: Model) -> Verdict:
-    initials = _states_where(model, model.initial)
+def check(model: Model, *, state_limit: int = 4096) -> Verdict:
+    """Breadth-first safety check.
+
+    ``state_limit`` is the maximum number of reachable states this search may
+    materialize. The default is 4096 and each call may choose its own limit.
+    A finished reachable set whose size equals the limit is an ordinary
+    ``PASS`` or ``FAIL``. ``SKIPPED_LIMIT`` means the search could not be
+    completed, including when the initial states alone exceed the limit.
+    """
+    initials, initials_exceed = _states_where(model, model.initial, limit=state_limit)
+    if initials_exceed:
+        return Verdict(reachable=frozenset(initials), result="SKIPPED_LIMIT")
     visited: set[tuple[int, ...]] = set(initials)
     queue: deque[tuple[int, ...]] = deque(initials)
     while queue:
         state = queue.popleft()
         for nxt in model.successors(state):
             if nxt not in visited:
+                if len(visited) == state_limit:
+                    return Verdict(reachable=frozenset(visited), result="SKIPPED_LIMIT")
                 visited.add(nxt)
                 queue.append(nxt)
     unsafe = any(_holds(model, model.bad, state) for state in visited)
     return Verdict(reachable=frozenset(visited), result="FAIL" if unsafe else "PASS")
 
 
-def _states_where(model: Model, predicate) -> tuple[tuple[int, ...], ...]:
+def _states_where(
+    model: Model, predicate, *, limit: int
+) -> tuple[tuple[tuple[int, ...], ...], bool]:
     width = len(model.variables)
     found: list[tuple[int, ...]] = []
     for bits in product((0, 1), repeat=width):
-        if _holds(model, predicate, bits):
-            found.append(bits)
-    return tuple(found)
+        if not _holds(model, predicate, bits):
+            continue
+        if len(found) == limit:
+            return tuple(found), True
+        found.append(bits)
+    return tuple(found), False
 
 
 def _holds(model: Model, predicate, state: tuple[int, ...]) -> bool:
