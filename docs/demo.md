@@ -1,0 +1,34 @@
+# Demonstration script
+
+About four minutes if read at a presentation pace. No recording is stored in this repository. Type the commands from the repository root in the core virtual environment (`python -m pip install .`). Jupyter is not required for this script.
+
+## Commands to type
+
+```bash
+python -m bdd_smc list-models
+python -m bdd_smc check mutex-safe --engine both
+python -m bdd_smc check mutex-unsafe --engine explicit
+python -m bdd_smc check mutex-unsafe --engine symbolic
+python -m bdd_smc check mutex-unsafe --engine both
+```
+
+Leave the plots on screen from the committed files, or open them while speaking:
+
+- `experiments/results/toggle_runtime.png`
+- `experiments/results/toggle_reachable_nodes.png`
+
+Do not re-run the full benchmark during the talk unless you have time after the narration. The quoted medians are the ones in `experiments/toggle.md`.
+
+## Narration
+
+This checker decides one safety question. Given a finite Boolean transition system, is the invariant “never enter a bad state” true of every execution that starts in an initial state? The property is `G NOT Bad`. Two engines answer it from the same guarded-command model.
+
+The first command lists the named fixtures. The ones for this demo are `mutex-safe` and `mutex-unsafe`.
+
+`mutex-safe` is two processes. A state is a pair of Booleans: whether each process is in its critical section. The bad state is both of them in at once. Four commands move a process in or out, and only when the other is out. I run both engines together.
+
+The first line is `PASS`. The symbolic checker built the initial state, the bad predicate, and the transition relation as decision diagrams, then computed the states reachable in any number of steps. That reachable set does not include the bad state, so the verdict is pass. The next line is `Engines agree: YES`. The explicit checker did the same search by breadth-first enumeration of concrete states, without diagrams. Agreement means the two implementations of the guarded commands found the same verdict and the same reached states. OxiDD performed the diagram operations. This project wrote the compilation, the forward image, and the explicit search.
+
+The unsafe fixture keeps that model and adds one command that can step into the bad state from a state that is already reachable. I run the explicit engine alone: `FAIL`. Then the symbolic engine alone: `FAIL`. Then both together: `FAIL`, and `Engines agree: YES`. A reachable bad state is a failure for both engines. The explicit runtime, if we were timing it, would be the breadth-first search only. A symbolic run times compilation of the initial condition, `Bad`, and the transition relation in one interval, times the fixed-point iteration through the verdict in another interval, and also records an independent total from the start of compilation through the verdict. Those three numbers are not one measurement printed three ways.
+
+The plots are from `toggle_n`, a different model, measured earlier and committed. Each of `n` bits can flip. Every valuation is reachable, so every recorded verdict is `FAIL`, and the finished reachable diagram is the constant true function: one node, from 16 states up to 4096. The runtime plot compares the documented totals. Explicit time is lower at the two smaller sizes; symbolic time is lower at the three larger sizes. The node plot stays flat. That flat line is the size of the answer after the iteration finishes. It is not a receipt for a cheap iteration, and it is not a claim that symbolic checking wins on every model. Only the interleaved variable order was measured. The write-up of those boundaries is `experiments/toggle.md`, and the algorithm on the mutex example is `docs/algorithm_explained.md`.
