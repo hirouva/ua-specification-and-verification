@@ -8,6 +8,7 @@ version = "0.0.0"
 description = "Symbolic safety model checker backed by OxiDD"
 requires-python = ">=3.11"
 dependencies = [
+    "matplotlib",
     "oxidd==0.13.0",
     "pytest",
 ]

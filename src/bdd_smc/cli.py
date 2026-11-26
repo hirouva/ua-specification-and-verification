@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from bdd_smc.benchmark import run_toggle
+from bdd_smc.plots import plot_toggle_csv
 from bdd_smc.cross_check import CrossCheckError, cross_check
 from bdd_smc.explicit import check as explicit_check
 from bdd_smc.fixtures import NAMED_MODELS
@@ -42,7 +43,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "benchmark":
         sizes = [int(part) for part in args.sizes.split(",")]
-        run_toggle(sizes, Path(args.out), state_limit=args.state_limit)
+        out = Path(args.out)
+        run_toggle(sizes, out, state_limit=args.state_limit)
+        plot_toggle_csv(out)
         return 0
 
     factory = NAMED_MODELS.get(args.name)

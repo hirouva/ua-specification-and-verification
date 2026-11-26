@@ -1,0 +1,114 @@
+"""Draw toggle benchmark plots from a recorded CSV."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import csv
+
+import matplotlib.pyplot as plt
+
+
+@dataclass(frozen=True)
+class TogglePlots:
+    """Series passed to matplotlib, plus the coordinates stored on the lines."""
+
+    runtime_seconds: dict[str, list[tuple[int, float]]]
+    reachable_nodes: list[tuple[int, float]]
+    runtime_line: dict[str, list[tuple[float, float]]]
+    node_line: list[tuple[float, float]]
+
+
+def plot_toggle_csv(csv_path: Path) -> TogglePlots:
+    """Write median runtime and reachable-node plots beside ``csv_path``."""
+    rows = _read_rows(csv_path)
+    runtime = _median_runtime(rows)
+    nodes = _median_reachable_nodes(rows)
+
+    runtime_png = csv_path.with_name(f"{csv_path.stem}_runtime.png")
+    nodes_png = csv_path.with_name(f"{csv_path.stem}_reachable_nodes.png")
+
+    runtime_figure, runtime_axes = plt.subplots()
+    runtime_line: dict[str, list[tuple[float, float]]] = {}
+    for engine in ("explicit", "symbolic"):
+        series = runtime[engine]
+        drawn, = runtime_axes.plot(
+            [n for n, _ in series],
+            [seconds for _, seconds in series],
+            marker="o",
+            label=engine,
+        )
+        runtime_line[engine] = [(float(x), float(y)) for x, y in drawn.get_xydata()]
+    runtime_axes.set_xlabel("n")
+    runtime_axes.set_ylabel("median runtime_seconds")
+    runtime_axes.legend()
+    runtime_figure.tight_layout()
+    runtime_figure.savefig(runtime_png)
+    plt.close(runtime_figure)
+
+    nodes_figure, nodes_axes = plt.subplots()
+    drawn_nodes, = nodes_axes.plot(
+        [states for states, _ in nodes],
+        [count for _, count in nodes],
+        marker="o",
+    )
+    node_line = [(float(x), float(y)) for x, y in drawn_nodes.get_xydata()]
+    nodes_axes.set_xlabel("reachable state count")
+    nodes_axes.set_ylabel("median reachable BDD node count")
+    nodes_figure.tight_layout()
+    nodes_figure.savefig(nodes_png)
+    plt.close(nodes_figure)
+
+    return TogglePlots(
+        runtime_seconds=runtime,
+        reachable_nodes=nodes,
+        runtime_line=runtime_line,
+        node_line=node_line,
+    )
+
+
+def _read_rows(csv_path: Path) -> list[dict[str, str]]:
+    with csv_path.open(newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _median(values: list[float]) -> float:
+    ordered = sorted(values)
+    count = len(ordered)
+    middle = count // 2
+    if count % 2 == 1:
+        return float(ordered[middle])
+    return float(ordered[middle - 1] + ordered[middle]) / 2
+
+
+def _median_runtime(rows: list[dict[str, str]]) -> dict[str, list[tuple[int, float]]]:
+    grouped: dict[tuple[str, int], list[float]] = defaultdict(list)
+    for row in rows:
+        if row["runtime_seconds"] == "":
+            continue
+        grouped[(row["engine"], int(row["n"]))].append(float(row["runtime_seconds"]))
+    series: dict[str, list[tuple[int, float]]] = {"explicit": [], "symbolic": []}
+    for engine in ("explicit", "symbolic"):
+        sizes = sorted({n for eng, n in grouped if eng == engine})
+        series[engine] = [(n, _median(grouped[(engine, n)])) for n in sizes]
+    return series
+
+
+def _median_reachable_nodes(rows: list[dict[str, str]]) -> list[tuple[int, float]]:
+    nodes: dict[int, list[float]] = defaultdict(list)
+    states: dict[int, list[float]] = defaultdict(list)
+    for row in rows:
+        if row["engine"] != "symbolic" or row["reachable_bdd_node_count"] == "":
+            continue
+        size = int(row["n"])
+        nodes[size].append(float(row["reachable_bdd_node_count"]))
+        states[size].append(float(row["reachable_state_count"]))
+    points: list[tuple[int, float]] = []
+    for size in sorted(nodes):
+        points.append((int(_median(states[size])), _median(nodes[size])))
+    return points
