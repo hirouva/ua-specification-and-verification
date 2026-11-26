@@ -8,7 +8,25 @@ Installed `oxidd` 0.13.0. Import succeeded:
 
 Result: `0.13.0` (Python 3.11, macOS arm64 wheel `oxidd-0.13.0-cp39-abi3-macosx_11_0_arm64`).
 
-Smoke test rechecked the same pin on Python 3.11.7 (`3.11.7 (main, Dec 15 2023, 12:09:56) [Clang 14.0.6 ]`), platform `macOS-26.6.2-arm64-arm-64bit`. Command: `.venv/bin/python -m pytest -v tests/test_oxidd_smoke.py`. Result: 5 passed.
+Smoke test rechecked the same pin on Python 3.11.7 (`3.11.7 (main, Dec 15 2023, 12:09:56) [Clang 14.0.6 ]`), platform `macOS-26.6.2-arm64-arm-64bit`. Command and stdout:
+
+```text
+.venv/bin/python -m pytest -v tests/test_oxidd_smoke.py
+============================= test session starts ==============================
+platform darwin -- Python 3.11.7, pytest-9.2.0, pluggy-1.7.0 -- /Users/hirotoshiubata/workspace/ua-specification-and-verification/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/hirotoshiubata/workspace/ua-specification-and-verification
+configfile: pyproject.toml
+collecting ... collected 5 items
+
+tests/test_oxidd_smoke.py::test_constants_and_operators_match_known_boolean_results PASSED [ 20%]
+tests/test_oxidd_smoke.py::test_existential_quantification_of_a_from_a_and_b_equals_b PASSED [ 40%]
+tests/test_oxidd_smoke.py::test_substitution_replaces_a_next_with_a PASSED [ 60%]
+tests/test_oxidd_smoke.py::test_one_substitution_can_rename_many_variables PASSED [ 80%]
+tests/test_oxidd_smoke.py::test_node_count_is_available_for_a_single_variable PASSED [100%]
+
+============================== 5 passed in 0.02s ===============================
+```
 
 Verified signatures from `help` / docstrings on `oxidd.bdd` 0.13.0 (not assumed from the project spec):
 
