@@ -84,7 +84,7 @@ On the committed medians, the explicit total is smaller at `n` = 4 and `n` = 6, 
 
 ## What `toggle_n` does not show
 
-`toggle_n` starts at the all-false vector and has one command per bit that flips that bit. Every valuation is reachable, so the finished reachable BDD is the constant true function: one node, at every measured size from 16 states through 4096. A flat node count is compression of the answer. It is not evidence that the iteration was cheap, and it is not a claim that symbolic checking is faster on every model. The transition relation still grows with `n`, and applying it until the fixed point is its own measured interval (`fixed_point_seconds`). Another variable order was not run. Another order can change node counts without changing the `FAIL` verdict.
+`toggle_n` starts at the all-false vector and has one command per bit that flips that bit. Every valuation is reachable, so the finished reachable BDD is the constant true function: one node, at every measured size from 16 states through 4096. A flat node count is compression of the answer. It is not evidence that the iteration was cheap, and it is not a claim that symbolic checking is faster on every model. The transition relation still grows with `n`, and applying it until the fixed point is its own measured interval (`fixed_point_seconds`). Another variable order was not run. A different order can change the transition-relation and intermediate diagram sizes. It cannot change the verdict. The finished reachable set on this model is the constant-true function, one terminal under any order, so the final reachable node count stays one node.
 
 ## Clean-environment check
 
