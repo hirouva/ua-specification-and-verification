@@ -12,16 +12,17 @@ matplotlib.use("Agg")
 import csv
 
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 
 
 @dataclass(frozen=True)
 class TogglePlots:
-    """Series passed to matplotlib, plus the coordinates stored on the lines."""
+    """Median series passed to matplotlib, and the lines matplotlib drew."""
 
     runtime_seconds: dict[str, list[tuple[int, float]]]
     reachable_nodes: list[tuple[int, float]]
-    runtime_line: dict[str, list[tuple[float, float]]]
-    node_line: list[tuple[float, float]]
+    runtime_lines: dict[str, Line2D]
+    node_line: Line2D
 
 
 def plot_toggle_csv(csv_path: Path) -> TogglePlots:
@@ -34,7 +35,7 @@ def plot_toggle_csv(csv_path: Path) -> TogglePlots:
     nodes_png = csv_path.with_name(f"{csv_path.stem}_reachable_nodes.png")
 
     runtime_figure, runtime_axes = plt.subplots()
-    runtime_line: dict[str, list[tuple[float, float]]] = {}
+    runtime_lines: dict[str, Line2D] = {}
     for engine in ("explicit", "symbolic"):
         series = runtime[engine]
         drawn, = runtime_axes.plot(
@@ -43,7 +44,7 @@ def plot_toggle_csv(csv_path: Path) -> TogglePlots:
             marker="o",
             label=engine,
         )
-        runtime_line[engine] = [(float(x), float(y)) for x, y in drawn.get_xydata()]
+        runtime_lines[engine] = drawn
     runtime_axes.set_xlabel("n")
     runtime_axes.set_ylabel("median runtime_seconds")
     runtime_axes.legend()
@@ -57,7 +58,6 @@ def plot_toggle_csv(csv_path: Path) -> TogglePlots:
         [count for _, count in nodes],
         marker="o",
     )
-    node_line = [(float(x), float(y)) for x, y in drawn_nodes.get_xydata()]
     nodes_axes.set_xlabel("reachable state count")
     nodes_axes.set_ylabel("median reachable BDD node count")
     nodes_figure.tight_layout()
@@ -67,8 +67,8 @@ def plot_toggle_csv(csv_path: Path) -> TogglePlots:
     return TogglePlots(
         runtime_seconds=runtime,
         reachable_nodes=nodes,
-        runtime_line=runtime_line,
-        node_line=node_line,
+        runtime_lines=runtime_lines,
+        node_line=drawn_nodes,
     )
 
 

@@ -9,22 +9,8 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+from bdd_smc.benchmark import HEADER
 from bdd_smc.plots import plot_toggle_csv
-
-HEADER = [
-    "model",
-    "n",
-    "engine",
-    "run",
-    "verdict",
-    "reachable_state_count",
-    "runtime_seconds",
-    "compile_seconds",
-    "fixed_point_seconds",
-    "reachable_bdd_node_count",
-    "transition_bdd_node_count",
-    "reason",
-]
 
 
 def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -65,9 +51,18 @@ def test_plot_toggle_csv_draws_median_series(tmp_path: Path) -> None:
         "symbolic": [(4, 0.5), (6, 6.0)],
     }
     assert plotted.reachable_nodes == [(16, 4.0), (64, 7.0)]
-    assert list(plotted.runtime_line["explicit"]) == [(4.0, 2.0), (6.0, 20.0)]
-    assert list(plotted.runtime_line["symbolic"]) == [(4.0, 0.5), (6.0, 6.0)]
-    assert list(plotted.node_line) == [(16.0, 4.0), (64.0, 7.0)]
+    assert [tuple(point) for point in plotted.runtime_lines["explicit"].get_xydata()] == [
+        (4.0, 2.0),
+        (6.0, 20.0),
+    ]
+    assert [tuple(point) for point in plotted.runtime_lines["symbolic"].get_xydata()] == [
+        (4.0, 0.5),
+        (6.0, 6.0),
+    ]
+    assert [tuple(point) for point in plotted.node_line.get_xydata()] == [
+        (16.0, 4.0),
+        (64.0, 7.0),
+    ]
 
 
 def _row(

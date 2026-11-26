@@ -32,6 +32,12 @@ MEASURED_RUNS = 3
 DEFAULT_STATE_LIMIT = 4096
 
 
+def _node_count_cell(count: int | None) -> str:
+    if count is None:
+        return ""
+    return str(count)
+
+
 def run_toggle(sizes: list[int], out: Path, *, state_limit: int = DEFAULT_STATE_LIMIT) -> None:
     """Discard one warmup per size and engine, then store three measured runs."""
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -73,12 +79,8 @@ def run_toggle(sizes: list[int], out: Path, *, state_limit: int = DEFAULT_STATE_
                     "runtime_seconds": repr(result.runtime_seconds),
                     "compile_seconds": repr(result.compile_seconds),
                     "fixed_point_seconds": repr(result.fixed_point_seconds),
-                    "reachable_bdd_node_count": str(result.reachable_bdd_node_count),
-                    "transition_bdd_node_count": (
-                        ""
-                        if result.transition_bdd_node_count is None
-                        else str(result.transition_bdd_node_count)
-                    ),
+                    "reachable_bdd_node_count": _node_count_cell(result.reachable_bdd_node_count),
+                    "transition_bdd_node_count": _node_count_cell(result.transition_bdd_node_count),
                     "reason": "",
                 }
             )

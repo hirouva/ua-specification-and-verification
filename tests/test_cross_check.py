@@ -74,6 +74,7 @@ def _symbolic_with_probe(result: str, count: int) -> SymbolicResult:
         reachable_state_count=count,
         backend="symbolic",
         reachable=_ReachableSetProbe(),  # type: ignore[arg-type]
+        transition_bdd_node_count=0,
     )
 
 

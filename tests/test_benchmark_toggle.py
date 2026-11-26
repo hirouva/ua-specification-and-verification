@@ -13,25 +13,11 @@ import platform
 from importlib.metadata import version
 from pathlib import Path
 
+from bdd_smc.benchmark import HEADER, run_toggle
 from bdd_smc.cli import main
 from bdd_smc.explicit import check as explicit_check
 from bdd_smc.fixtures import toggle_n
 from bdd_smc.symbolic import check as symbolic_check
-
-HEADER = [
-    "model",
-    "n",
-    "engine",
-    "run",
-    "verdict",
-    "reachable_state_count",
-    "runtime_seconds",
-    "compile_seconds",
-    "fixed_point_seconds",
-    "reachable_bdd_node_count",
-    "transition_bdd_node_count",
-    "reason",
-]
 
 
 def test_toggle_benchmark_discards_one_warmup_and_records_three_runs(monkeypatch, tmp_path: Path) -> None:
@@ -107,11 +93,7 @@ def _rows(path: Path) -> list[dict[str, str]]:
 
 def test_state_limit_below_reachable_count_keeps_skipped_row(tmp_path: Path) -> None:
     out = tmp_path / "toggle.csv"
-    code = main(
-        ["benchmark", "toggle", "--sizes", "1", "--state-limit", "1", "--out", str(out)]
-    )
-
-    assert code == 0
+    run_toggle([1], out, state_limit=1)
     rows = _rows(out)
     explicit = [row for row in rows if row["engine"] == "explicit"]
     symbolic = [row for row in rows if row["engine"] == "symbolic"]
@@ -134,11 +116,7 @@ def test_state_limit_below_reachable_count_keeps_skipped_row(tmp_path: Path) -> 
 
 def test_completed_explicit_run_at_the_state_limit_is_fail(tmp_path: Path) -> None:
     out = tmp_path / "toggle.csv"
-    code = main(
-        ["benchmark", "toggle", "--sizes", "1", "--state-limit", "2", "--out", str(out)]
-    )
-
-    assert code == 0
+    run_toggle([1], out, state_limit=2)
     explicit = [row for row in _rows(out) if row["engine"] == "explicit"]
 
     assert len(explicit) == 3

@@ -29,7 +29,6 @@ def main(argv: list[str] | None = None) -> int:
     toggle = benchmark_commands.add_parser("toggle")
     toggle.add_argument("--sizes", default="4,6,8,10,12")
     toggle.add_argument("--out", required=True)
-    toggle.add_argument("--state-limit", type=int, default=4096)
 
     try:
         args = parser.parse_args(argv)
@@ -44,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "benchmark":
         sizes = [int(part) for part in args.sizes.split(",")]
         out = Path(args.out)
-        run_toggle(sizes, out, state_limit=args.state_limit)
+        run_toggle(sizes, out)
         plot_toggle_csv(out)
         return 0
 

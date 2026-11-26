@@ -10,7 +10,7 @@ The files beside this note come from one run of:
 
 ## Clocks
 
-`compile_seconds` is the symbolic clock for building the initial condition, the `Bad` predicate, and the transition relation together. Those three pieces share one compilation interval. On every symbolic row the transition relation's node count is filled in (`transition_bdd_node_count` is 21, 33, 45, 57, and 69 for `n` = 4, 6, 8, 10, and 12). That count is the size of the relation after it has been built. Building it is inside `compile_seconds`. The same relation is then used while the fixed point runs.
+`compile_seconds` is the symbolic clock for building the initial condition, the `Bad` predicate, and the transition relation together. Those three pieces share one compilation interval. On every symbolic row the transition relation's node count is filled in (`transition_bdd_node_count` is 21, 33, 45, 57, and 69 for `n` = 4, 6, 8, 10, and 12). A missing node count is left blank. That count is the size of the relation after it has been built. Building it is inside `compile_seconds`. The same relation is then used while the fixed point runs.
 
 `fixed_point_seconds` is the symbolic clock for the least-fixed-point iteration through the safety verdict. Image computation and the final `Bad` test sit in this interval. It is the wall-clock time of that iteration, separate from the node count of the diagram that the iteration finishes with.
 

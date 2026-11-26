@@ -83,7 +83,7 @@ class SymbolicResult:
     reachable_state_count: int
     backend: str
     reachable: oxidd.bdd.BDDFunction
-    transition_bdd_node_count: int | None = None
+    transition_bdd_node_count: int
 
 
 def check(model: Model) -> SymbolicResult:
@@ -114,7 +114,6 @@ def check(model: Model) -> SymbolicResult:
     # unconstrained in the reachable set, so divide them out.
     assignments = reachable.sat_count(2 * width)
     reachable_state_count = assignments // (1 << width)
-    transition_node_count = getattr(compiled.transition, "node_count", None)
     return SymbolicResult(
         model_name=model.name,
         result=result,
@@ -123,9 +122,7 @@ def check(model: Model) -> SymbolicResult:
         fixed_point_seconds=fixed_point_seconds,
         runtime_seconds=time.perf_counter() - started,
         reachable_bdd_node_count=reachable.node_count(),
-        transition_bdd_node_count=(
-            transition_node_count() if callable(transition_node_count) else None
-        ),
+        transition_bdd_node_count=compiled.transition.node_count(),
         reachable_state_count=reachable_state_count,
         backend="symbolic",
         reachable=reachable,
