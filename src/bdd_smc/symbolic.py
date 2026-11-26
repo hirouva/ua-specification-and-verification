@@ -7,6 +7,7 @@ variables.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 import oxidd.bdd
@@ -55,6 +56,74 @@ def compile_model(model: Model) -> CompiledModel:
         initial=_compile_expr(model.initial, manager, by_name),
         bad=_compile_expr(model.bad, manager, by_name),
         transition=_transition(model, manager, by_name, current, nxt),
+    )
+
+
+@dataclass(frozen=True)
+class SymbolicResult:
+    """Safety verdict from the symbolic least fixed point.
+
+    ``compile_seconds`` is the time to build the transition BDD and the
+    compiled initial and bad conditions. ``fixed_point_seconds`` is the
+    iteration through the verdict. ``runtime_seconds`` is a separate
+    ``time.perf_counter`` interval from the start of compilation through the
+    verdict, not the sum of those two fields.
+
+    The explicit checker's ``runtime_seconds`` covers BFS only. These clocks
+    have different boundaries and are not the same measurement.
+    """
+
+    model_name: str
+    result: str
+    iterations: int
+    compile_seconds: float
+    fixed_point_seconds: float
+    runtime_seconds: float
+    reachable_bdd_node_count: int
+    reachable_state_count: int
+    backend: str
+    reachable: oxidd.bdd.BDDFunction
+
+
+def check(model: Model) -> SymbolicResult:
+    """Decide ``G NOT Bad`` from the least fixed point of the symbolic image.
+
+    The reachable set stays a BDD. The loop starts at the compiled initial
+    condition, unions one image per step, and stops when the Boolean functions
+    are equal in this manager. ``iterations`` counts growth steps only.
+    """
+    started = time.perf_counter()
+    compile_started = time.perf_counter()
+    compiled = compile_model(model)
+    compile_seconds = time.perf_counter() - compile_started
+
+    fixed_started = time.perf_counter()
+    reachable = compiled.initial
+    iterations = 0
+    while True:
+        updated = reachable | symbolic_post(compiled, reachable)
+        if updated == reachable:
+            break
+        reachable = updated
+        iterations += 1
+    result = "FAIL" if (reachable & compiled.bad).satisfiable() else "PASS"
+    fixed_point_seconds = time.perf_counter() - fixed_started
+    width = len(model.variables)
+    # sat_count's domain is every declared variable. Next-state variables are
+    # unconstrained in the reachable set, so divide them out.
+    assignments = reachable.sat_count(2 * width)
+    reachable_state_count = assignments // (1 << width)
+    return SymbolicResult(
+        model_name=model.name,
+        result=result,
+        iterations=iterations,
+        compile_seconds=compile_seconds,
+        fixed_point_seconds=fixed_point_seconds,
+        runtime_seconds=time.perf_counter() - started,
+        reachable_bdd_node_count=reachable.node_count(),
+        reachable_state_count=reachable_state_count,
+        backend="symbolic",
+        reachable=reachable,
     )
 
 
