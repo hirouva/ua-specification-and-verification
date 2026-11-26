@@ -7,29 +7,13 @@ the public checker with a model and read the structured result.
 from itertools import product
 
 from bdd_smc.expressions import And, Const, Not, Var
+from bdd_smc.fixtures import mutex_safe, mutex_unsafe
 from bdd_smc.model import GuardedCommand, Model
 from bdd_smc.symbolic import check
 
 
-def _safe_mutex() -> Model:
-    p = Var("p")
-    q = Var("q")
-    return Model(
-        name="mutex-safe",
-        variables=("p", "q"),
-        initial=And(Not(p), Not(q)),
-        bad=And(p, q),
-        commands=(
-            GuardedCommand(name="enter_p", guard=And(Not(p), Not(q)), updates={"p": Const(True)}),
-            GuardedCommand(name="exit_p", guard=And(p, Not(q)), updates={"p": Const(False)}),
-            GuardedCommand(name="enter_q", guard=And(Not(p), Not(q)), updates={"q": Const(True)}),
-            GuardedCommand(name="exit_q", guard=And(Not(p), q), updates={"q": Const(False)}),
-        ),
-    )
-
-
 def test_safe_mutex_passes_with_three_reachable_states() -> None:
-    result = check(_safe_mutex())
+    result = check(mutex_safe())
 
     assert result.model_name == "mutex-safe"
     assert result.result == "PASS"
@@ -37,26 +21,8 @@ def test_safe_mutex_passes_with_three_reachable_states() -> None:
     assert result.iterations == 1
 
 
-def _unsafe_mutex() -> Model:
-    safe = _safe_mutex()
-    return Model(
-        name="mutex-unsafe",
-        variables=safe.variables,
-        initial=safe.initial,
-        bad=safe.bad,
-        commands=safe.commands
-        + (
-            GuardedCommand(
-                name="buggy_enter_q",
-                guard=And(Var("p"), Not(Var("q"))),
-                updates={"q": Const(True)},
-            ),
-        ),
-    )
-
-
 def test_unsafe_mutex_fails_with_four_reachable_states() -> None:
-    result = check(_unsafe_mutex())
+    result = check(mutex_unsafe())
 
     assert result.model_name == "mutex-unsafe"
     assert result.result == "FAIL"
@@ -110,7 +76,7 @@ def test_lamp_is_not_the_mutex_and_fails_after_one_growth_step() -> None:
 
 
 def test_verdict_follows_the_model_rather_than_its_name() -> None:
-    unsafe = _unsafe_mutex()
+    unsafe = mutex_unsafe()
     misnamed = Model(
         name="mutex-safe",
         variables=unsafe.variables,
@@ -126,7 +92,7 @@ def test_verdict_follows_the_model_rather_than_its_name() -> None:
 
 
 def test_result_records_timings_node_count_and_backend() -> None:
-    result = check(_safe_mutex())
+    result = check(mutex_safe())
 
     assert result.backend == "symbolic"
     assert result.compile_seconds >= 0
