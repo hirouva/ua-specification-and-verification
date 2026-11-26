@@ -49,6 +49,19 @@ def test_completed_search_at_the_limit_fails() -> None:
     assert verdict.result == "FAIL"
 
 
+def test_runtime_seconds_is_present_and_non_negative() -> None:
+    verdict = check(_two_state_chain(bad=Const(False)), state_limit=2)
+
+    assert verdict.runtime_seconds >= 0
+
+
+def test_skipped_search_reports_a_non_negative_runtime() -> None:
+    verdict = check(_two_state_chain(bad=Const(False)), state_limit=1)
+
+    assert verdict.result == "SKIPPED_LIMIT"
+    assert verdict.runtime_seconds >= 0
+
+
 def test_initial_states_alone_beyond_the_limit_are_skipped() -> None:
     model = Model(
         name="all-initial",

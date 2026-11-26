@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections import deque
 from dataclasses import dataclass
 from itertools import product
@@ -14,6 +15,7 @@ from bdd_smc.model import Model
 class Verdict:
     reachable: frozenset[tuple[int, ...]]
     result: str
+    runtime_seconds: float
 
 
 def check(model: Model, *, state_limit: int = 4096) -> Verdict:
@@ -24,10 +26,28 @@ def check(model: Model, *, state_limit: int = 4096) -> Verdict:
     A finished reachable set whose size equals the limit is an ordinary
     ``PASS`` or ``FAIL``. ``SKIPPED_LIMIT`` means the search could not be
     completed, including when the initial states alone exceed the limit.
+
+    ``runtime_seconds`` is the elapsed time of this call, measured with
+    ``time.perf_counter``. The explicit checker has no separate compilation
+    step, so the measurement includes initial-state enumeration and the search.
+
+    Initial states are found by evaluating the initial predicate on assignments
+    of the model's variables. That enumeration may examine all ``2^n``
+    assignments. ``state_limit`` only caps how many states are retained; it
+    does not replace the assignment scan.
     """
+    started = time.perf_counter()
+
+    def finish(reachable: frozenset[tuple[int, ...]], result: str) -> Verdict:
+        return Verdict(
+            reachable=reachable,
+            result=result,
+            runtime_seconds=time.perf_counter() - started,
+        )
+
     initials, initials_exceed = _states_where(model, model.initial, limit=state_limit)
     if initials_exceed:
-        return Verdict(reachable=frozenset(initials), result="SKIPPED_LIMIT")
+        return finish(frozenset(initials), "SKIPPED_LIMIT")
     visited: set[tuple[int, ...]] = set(initials)
     queue: deque[tuple[int, ...]] = deque(initials)
     while queue:
@@ -35,11 +55,11 @@ def check(model: Model, *, state_limit: int = 4096) -> Verdict:
         for nxt in model.successors(state):
             if nxt not in visited:
                 if len(visited) == state_limit:
-                    return Verdict(reachable=frozenset(visited), result="SKIPPED_LIMIT")
+                    return finish(frozenset(visited), "SKIPPED_LIMIT")
                 visited.add(nxt)
                 queue.append(nxt)
     unsafe = any(_holds(model, model.bad, state) for state in visited)
-    return Verdict(reachable=frozenset(visited), result="FAIL" if unsafe else "PASS")
+    return finish(frozenset(visited), "FAIL" if unsafe else "PASS")
 
 
 def _states_where(

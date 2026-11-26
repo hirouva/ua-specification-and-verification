@@ -250,7 +250,9 @@ Implement BFS in pure Python using the **same** `Model` and AST semantics:
 
 **Do not** construct an explicit transition graph by querying the symbolic BDD implementation: the reference must be independent.
 
-Add a documented cutoff (e.g. `max_explicit_states` or `max_n`) so a benchmark does not accidentally allocate enormous explicit state sets. If the cutoff is reached, report `SKIPPED_LIMIT`, never `PASS`.
+Add a documented cutoff (e.g. `max_explicit_states` or `max_n`) so a benchmark does not accidentally allocate enormous explicit state sets. If the cutoff is reached, report `SKIPPED_LIMIT`, never `PASS`. The cutoff limits how many states are retained. Finding the initial states still evaluates the initial predicate on assignments of the `n` variables and may examine all `2^n` assignments.
+
+`runtime_seconds` is the elapsed time of the explicit check itself, measured with `time.perf_counter`. There is no separate compilation step to include or exclude. Every result, including `SKIPPED_LIMIT`, carries this time.
 
 Use integer/tuple encoding consistently; document the bit order. Compare entire reached state sets for small models, not merely PASS/FAIL.
 
