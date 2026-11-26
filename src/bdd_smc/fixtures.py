@@ -5,7 +5,7 @@ The false-initial model stays a test helper and is not registered here.
 
 from __future__ import annotations
 
-from bdd_smc.expressions import And, Const, Not, Var
+from bdd_smc.expressions import And, Const, Expr, Not, Var
 from bdd_smc.model import GuardedCommand, Model
 
 
@@ -40,6 +40,36 @@ def mutex_unsafe() -> Model:
                 guard=And(Var("p"), Not(Var("q"))),
                 updates={"q": Const(True)},
             ),
+        ),
+    )
+
+
+def _conjunction(parts: tuple[Expr, ...]) -> Expr:
+    combined = parts[0]
+    for part in parts[1:]:
+        combined = And(combined, part)
+    return combined
+
+
+def toggle_n(n: int) -> Model:
+    """n bits, all false at the start, one unconditional toggle per bit.
+
+    Bad is the single state in which every bit is true.
+    """
+    names = tuple(f"b_{index}" for index in range(n))
+    variables = tuple(Var(name) for name in names)
+    return Model(
+        name=f"toggle-{n}",
+        variables=names,
+        initial=_conjunction(tuple(Not(variable) for variable in variables)),
+        bad=_conjunction(variables),
+        commands=tuple(
+            GuardedCommand(
+                name=f"toggle_{name}",
+                guard=Const(True),
+                updates={name: Not(Var(name))},
+            )
+            for name in names
         ),
     )
 
