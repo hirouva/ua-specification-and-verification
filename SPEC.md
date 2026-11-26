@@ -218,11 +218,15 @@ Expose a structured result containing at minimum:
 model_name
 result: PASS | FAIL
 iterations
-runtime_seconds  (clearly specify whether compilation is included)
+runtime_seconds  (wall clock from the start of compilation through the verdict)
+compile_seconds          (transition BDD and compiled initial and bad conditions)
+fixed_point_seconds      (iteration through the verdict)
 reachable_bdd_node_count (if the installed OxiDD API supports it)
 reachable_state_count   (if an exact supported method is available)
 backend: symbolic
 ```
+
+`runtime_seconds` is its own `time.perf_counter` interval. It is not the sum of `compile_seconds` and `fixed_point_seconds`. That clock covers compilation plus the fixed point. The explicit checker's `runtime_seconds` covers BFS only. The two clocks have different boundaries and are not the same measurement.
 
 If `reachable_state_count` requires counting satisfying assignments, count **only current-state variables**. Do not accidentally count the next-state variables as independent dimensions; verify a small example manually. If exact counting is unavailable, omit the metric or report it as unavailable instead of inventing it.
 
@@ -252,7 +256,7 @@ Implement BFS in pure Python using the **same** `Model` and AST semantics:
 
 Add a documented cutoff (e.g. `max_explicit_states` or `max_n`) so a benchmark does not accidentally allocate enormous explicit state sets. If the cutoff is reached, report `SKIPPED_LIMIT`, never `PASS`. The cutoff limits how many states are retained. Finding the initial states still evaluates the initial predicate on assignments of the `n` variables and may examine all `2^n` assignments.
 
-`runtime_seconds` is the elapsed time of the explicit check itself, measured with `time.perf_counter`. There is no separate compilation step to include or exclude. Every result, including `SKIPPED_LIMIT`, carries this time.
+`runtime_seconds` is the elapsed time of the explicit check itself, measured with `time.perf_counter`. It covers BFS only: initial-state enumeration and the search. It does not include BDD compilation. Every result, including `SKIPPED_LIMIT`, carries this time. This clock and the symbolic clock (compilation plus the fixed point) have different boundaries and are not the same measurement.
 
 Use integer/tuple encoding consistently; document the bit order. Compare entire reached state sets for small models, not merely PASS/FAIL.
 

@@ -28,8 +28,10 @@ def check(model: Model, *, state_limit: int = 4096) -> Verdict:
     completed, including when the initial states alone exceed the limit.
 
     ``runtime_seconds`` is the elapsed time of this call, measured with
-    ``time.perf_counter``. The explicit checker has no separate compilation
-    step, so the measurement includes initial-state enumeration and the search.
+    ``time.perf_counter``. It covers BFS only: initial-state enumeration and
+    the search. It does not include BDD compilation. The symbolic checker's
+    clock covers compilation plus the fixed point, so the two times are not
+    the same measurement.
 
     Initial states are found by evaluating the initial predicate on assignments
     of the model's variables. That enumeration may examine all ``2^n``
