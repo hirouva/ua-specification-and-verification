@@ -1,0 +1,17 @@
+{
+  "python_version": "3.11.7",
+  "oxidd_version": "0.13.0",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "sizes": [
+    4,
+    6,
+    8,
+    10,
+    12
+  ],
+  "warmup_runs_discarded": 1,
+  "measured_runs": 3,
+  "explicit_state_limit": 4096,
+  "bad_predicate": "all-bits-true",
+  "variable_order": "interleaved"
+}

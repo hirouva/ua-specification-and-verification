@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
+from bdd_smc.benchmark import run_toggle
+from bdd_smc.plots import plot_toggle_csv
 from bdd_smc.cross_check import CrossCheckError, cross_check
 from bdd_smc.explicit import check as explicit_check
 from bdd_smc.fixtures import NAMED_MODELS
@@ -21,6 +24,12 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("name")
     check.add_argument("--engine", required=True, choices=("explicit", "symbolic", "both"))
 
+    benchmark = subparsers.add_parser("benchmark")
+    benchmark_commands = benchmark.add_subparsers(dest="benchmark_target", required=True)
+    toggle = benchmark_commands.add_parser("toggle")
+    toggle.add_argument("--sizes", default="4,6,8,10,12")
+    toggle.add_argument("--out", required=True)
+
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
@@ -29,6 +38,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "list-models":
         for name in NAMED_MODELS:
             print(name)
+        return 0
+
+    if args.command == "benchmark":
+        sizes = [int(part) for part in args.sizes.split(",")]
+        out = Path(args.out)
+        run_toggle(sizes, out)
+        plot_toggle_csv(out)
         return 0
 
     factory = NAMED_MODELS.get(args.name)

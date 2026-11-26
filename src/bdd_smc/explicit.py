@@ -16,6 +16,7 @@ class Verdict:
     reachable: frozenset[tuple[int, ...]]
     result: str
     runtime_seconds: float
+    reason: str = ""
 
 
 def check(model: Model, *, state_limit: int = 4096) -> Verdict:
@@ -40,16 +41,23 @@ def check(model: Model, *, state_limit: int = 4096) -> Verdict:
     """
     started = time.perf_counter()
 
-    def finish(reachable: frozenset[tuple[int, ...]], result: str) -> Verdict:
+    def finish(
+        reachable: frozenset[tuple[int, ...]], result: str, *, reason: str = ""
+    ) -> Verdict:
         return Verdict(
             reachable=reachable,
             result=result,
             runtime_seconds=time.perf_counter() - started,
+            reason=reason,
         )
 
     initials, initials_exceed = _states_where(model, model.initial, limit=state_limit)
     if initials_exceed:
-        return finish(frozenset(initials), "SKIPPED_LIMIT")
+        return finish(
+            frozenset(initials),
+            "SKIPPED_LIMIT",
+            reason="initial states exceed the explicit state limit",
+        )
     visited: set[tuple[int, ...]] = set(initials)
     queue: deque[tuple[int, ...]] = deque(initials)
     while queue:
@@ -57,7 +65,11 @@ def check(model: Model, *, state_limit: int = 4096) -> Verdict:
         for nxt in model.successors(state):
             if nxt not in visited:
                 if len(visited) == state_limit:
-                    return finish(frozenset(visited), "SKIPPED_LIMIT")
+                    return finish(
+                        frozenset(visited),
+                        "SKIPPED_LIMIT",
+                        reason="explicit search reached the state limit before it finished",
+                    )
                 visited.add(nxt)
                 queue.append(nxt)
     unsafe = any(_holds(model, model.bad, state) for state in visited)
