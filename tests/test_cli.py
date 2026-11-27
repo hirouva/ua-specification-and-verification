@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from test_symbolic_counterexample import _holds
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -44,16 +46,15 @@ def test_check_mutex_unsafe_explicit_reports_fail() -> None:
     result = _run("check", "mutex-unsafe", "--engine", "explicit")
 
     assert result.returncode == 0
-    assert "FAIL" in result.stdout
-    assert "PASS" not in result.stdout
+    assert result.stdout == "FAIL\n"
 
 
 def test_check_mutex_safe_symbolic_reports_pass() -> None:
     result = _run("check", "mutex-safe", "--engine", "symbolic")
 
     assert result.returncode == 0
-    assert "PASS" in result.stdout
-    assert "FAIL" not in result.stdout
+    assert result.stdout == "PASS\n"
+    assert "->" not in result.stdout
 
 
 def test_check_mutex_unsafe_symbolic_reports_fail() -> None:
@@ -64,19 +65,56 @@ def test_check_mutex_unsafe_symbolic_reports_fail() -> None:
     assert "PASS" not in result.stdout
 
 
+def _printed_trace(stdout: str) -> tuple[tuple[int, ...], ...]:
+    lines = [line for line in stdout.splitlines() if line.startswith("(")]
+    assert len(lines) == 1
+    states = []
+    for part in lines[0].split(" -> "):
+        bits = part.strip().removeprefix("(").removesuffix(")")
+        states.append(tuple(int(bit) for bit in bits.split(", ")))
+    return tuple(states)
+
+
+def test_symbolic_fail_prints_a_shortest_trace() -> None:
+    from bdd_smc.fixtures import mutex_unsafe
+
+    result = _run("check", "mutex-unsafe", "--engine", "symbolic")
+    model = mutex_unsafe()
+    trace = _printed_trace(result.stdout)
+
+    assert result.returncode == 0
+    assert result.stdout.splitlines()[0] == "FAIL"
+    assert len(trace) == 3
+    assert trace[0] == (0, 0)
+    assert trace[-1] == (1, 1)
+    for source, target in zip(trace, trace[1:]):
+        assert target in model.successors(source)
+    assert _holds(model, model.initial, trace[0])
+    assert _holds(model, model.bad, trace[-1])
+
+
 def test_check_both_mutex_fixtures_report_agreement_and_verdicts() -> None:
     safe = _run("check", "mutex-safe", "--engine", "both")
     unsafe = _run("check", "mutex-unsafe", "--engine", "both")
 
     assert safe.returncode == 0
-    assert "PASS" in safe.stdout
-    assert "FAIL" not in safe.stdout
-    assert "Engines agree: YES" in safe.stdout
+    assert safe.stdout == "PASS\nEngines agree: YES\n"
 
     assert unsafe.returncode == 0
     assert "FAIL" in unsafe.stdout
     assert "PASS" not in unsafe.stdout
     assert "Engines agree: YES" in unsafe.stdout
+    assert unsafe.stdout.splitlines()[0] == "FAIL"
+    assert "Engines agree: YES" in unsafe.stdout.splitlines()
+    trace = _printed_trace(unsafe.stdout)
+    from bdd_smc.fixtures import mutex_unsafe
+
+    model = mutex_unsafe()
+    assert len(trace) == 3
+    assert trace[0] == (0, 0)
+    assert trace[-1] == (1, 1)
+    for source, target in zip(trace, trace[1:]):
+        assert target in model.successors(source)
 
 
 def test_missing_engine_invalid_engine_and_unknown_model_exit_nonzero() -> None:
@@ -109,3 +147,77 @@ def test_backend_failure_exits_nonzero_with_diagnostic(monkeypatch, capsys) -> N
     assert "oxidd manager failed" in captured.err
     assert "PASS" not in captured.out
     assert "FAIL" not in captured.out
+
+
+def test_both_disagreement_keeps_the_error_and_prints_no_trace(monkeypatch, capsys) -> None:
+    import bdd_smc.cli as cli
+    from bdd_smc.cross_check import explicit_check as real_explicit
+    from bdd_smc.explicit import Verdict
+
+    traces: list[str] = []
+
+    def disagree(model, **kwargs):
+        finished = real_explicit(model, **kwargs)
+        return Verdict(
+            reachable=finished.reachable,
+            result="PASS",
+            runtime_seconds=finished.runtime_seconds,
+        )
+
+    def record(model):
+        traces.append(model.name)
+        raise AssertionError("trace requested during disagreement")
+
+    monkeypatch.setattr("bdd_smc.cross_check.explicit_check", disagree)
+    monkeypatch.setattr(cli, "shortest_counterexample", record)
+    code = cli.main(["check", "mutex-unsafe", "--engine", "both"])
+    captured = capsys.readouterr()
+
+    assert code != 0
+    assert "cross-check failed:" in captured.err
+    assert "verdict mismatch" in captured.err
+    assert captured.out == ""
+    assert traces == []
+
+
+def test_both_skipped_limit_prints_a_symbolic_fail_trace(capsys) -> None:
+    import bdd_smc.cli as cli
+    from bdd_smc.fixtures import mutex_unsafe
+
+    code = cli.run_check("mutex-unsafe", "both", state_limit=1)
+    captured = capsys.readouterr()
+    model = mutex_unsafe()
+    lines = captured.out.splitlines()
+    trace = _printed_trace(captured.out)
+
+    assert code == 0
+    assert lines[0] == "FAIL"
+    assert lines[1] == "Cross-check: SKIPPED (explicit state limit exceeded)"
+    assert len(trace) == 3
+    assert trace[0] == (0, 0)
+    assert trace[-1] == (1, 1)
+    for source, target in zip(trace, trace[1:]):
+        assert target in model.successors(source)
+
+
+def test_both_skipped_limit_on_pass_prints_no_trace(capsys) -> None:
+    import bdd_smc.cli as cli
+
+    code = cli.run_check("mutex-safe", "both", state_limit=1)
+    captured = capsys.readouterr()
+
+    assert code == 0
+    assert captured.out == "PASS\nCross-check: SKIPPED (explicit state limit exceeded)\n"
+
+
+def test_benchmark_command_does_not_generate_a_counterexample(monkeypatch, tmp_path) -> None:
+    import bdd_smc.cli as cli
+
+    def boom(*_args, **_kwargs):
+        raise AssertionError("benchmark generated a counterexample")
+
+    monkeypatch.setattr("bdd_smc.symbolic.shortest_counterexample", boom)
+    monkeypatch.setattr(cli, "shortest_counterexample", boom)
+    code = cli.main(["benchmark", "toggle", "--sizes", "1", "--out", str(tmp_path / "toggle.csv")])
+
+    assert code == 0

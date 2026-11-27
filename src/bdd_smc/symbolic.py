@@ -129,6 +129,65 @@ def check(model: Model) -> SymbolicResult:
     )
 
 
+def shortest_counterexample(model: Model) -> tuple[tuple[int, ...], ...] | None:
+    """One shortest concrete trace into ``Bad``, or no trace.
+
+    Forward layers are the same cumulative image as ``check``. The walk back
+    takes one symbolic predecessor in the previous layer at a time.
+    """
+    compiled = compile_model(model)
+    layer = compiled.initial
+    layers = [layer]
+    while True:
+        if (layer & compiled.bad).satisfiable():
+            break
+        updated = layer | symbolic_post(compiled, layer)
+        if updated == layer:
+            return None
+        layer = updated
+        layers.append(layer)
+
+    state = _pick_current_state(compiled, layers[-1] & compiled.bad)
+    trace = [state]
+    for previous in reversed(layers[:-1]):
+        predecessors = _symbolic_pre(compiled, state) & previous
+        state = _pick_current_state(compiled, predecessors)
+        trace.append(state)
+    trace.reverse()
+    return tuple(trace)
+
+
+def _symbolic_pre(
+    compiled: CompiledModel, state: tuple[int, ...]
+) -> oxidd.bdd.BDDFunction:
+    """Current states that step to this concrete state in one transition."""
+    target = compiled.manager.true()
+    for variable, bit in zip(compiled.nxt, state, strict=True):
+        target = target & (variable if bit else ~variable)
+    joint = compiled.transition & target
+    next_cube = compiled.manager.true()
+    for variable in compiled.nxt:
+        next_cube = next_cube & variable
+    return joint.exists(next_cube)
+
+
+def _pick_current_state(
+    compiled: CompiledModel, states: oxidd.bdd.BDDFunction
+) -> tuple[int, ...]:
+    cube = states.pick_cube()
+    if cube is None:
+        raise RuntimeError("expected a satisfying assignment")
+    bits: list[int] = []
+    for level in compiled.current_numbers:
+        bit = cube[level]
+        if bit is None:
+            # One satisfying assignment for a don't-care variable, not a missing value.
+            bits.append(0)
+        else:
+            bits.append(1 if bit else 0)
+    return tuple(bits)
+
+
 def symbolic_post(
     compiled: CompiledModel, reachable: oxidd.bdd.BDDFunction
 ) -> oxidd.bdd.BDDFunction:

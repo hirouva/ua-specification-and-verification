@@ -30,7 +30,7 @@ The compiler therefore keeps two disjoint vectors:
 
 A transition is a Boolean function of all four. After the image is computed, the next vector is renamed back onto the current vector so the successor set can be combined with the reachable set, which lives only on `p` and `q`.
 
-The declaration order used throughout this project is interleaved: `p`, `p'`, `q`, `q'`. Section 12 says what that choice does and does not claim.
+The declaration order used throughout this project is interleaved: `p`, `p'`, `q`, `q'`. Section 13 says what that choice does and does not claim.
 
 ## 3. One guarded command becomes a transition, including the frame
 
@@ -133,19 +133,36 @@ If that function is identically false, no reachable state is bad, and the checke
 
 The unsafe fixture keeps the same initial state, the same `Bad`, and the same four commands, and adds `buggy_enter_q` with guard `p AND NOT q` and update `q := true` (frame `p' <-> p`). From the reachable state `(1, 0)` that command steps to `(1, 1)`. Then `Reach AND Bad` is satisfiable and the verdict is `FAIL`.
 
-## 10. The explicit search uses the same commands and no BDDs
+## 10. A shortest trace walks backward through the cumulative layers
+
+`FAIL` says that some bad state is reachable. It does not name a path. A separate operation, `shortest_counterexample`, rebuilds one concrete path. It does not change `check`, and it does not take the path from the explicit breadth-first search.
+
+The forward step is the same image the checker already uses. The operation keeps every cumulative layer, not only the final reachable set:
+
+```text
+L_0 = Initial
+L_{k+1} = L_k OR PostCurrent(L_k)
+```
+
+`L_k` is exactly the states reachable in at most `k` transitions, which is the invariant of section 8. The loop stops at the first layer that meets `Bad`. A state in that layer therefore has a path of `k` transitions, and no earlier layer contains a bad state, so no shorter path exists. If the initial set is already empty, or if the layers reach a fixed point without meeting `Bad`, the operation returns no trace. A `PASS` is that second case. A bad initial state is a trace of one state and zero transitions.
+
+The walk back starts from one satisfying assignment of `L_k AND Bad`. For a concrete state `s` in layer `k`, the symbolic preimage is the set of current states that the transition relation sends to `s`. Intersecting that set with `L_{k-1}` keeps only predecessors that are themselves reachable in at most `k-1` steps. One satisfying assignment of that intersection is the previous state. Repeating this until `L_0` yields one concrete sequence. Each state is a tuple of `0` and `1` in variable order. Several legal predecessors may exist; the operation takes one of them. Any such sequence is a shortest counterexample, because every step drops exactly one layer and the forward search stopped at the earliest bad layer.
+
+On `mutex-unsafe` one such trace is `(0, 0) → (1, 0) → (1, 1)`: two transitions, which is the shortest the guarded commands allow. The path is the result of these layers and preimages. It is not a breadth-first enumeration of concrete states.
+
+## 11. The explicit search uses the same commands and no BDDs
 
 The explicit checker runs a breadth-first search on concrete assignments of `p` and `q`. The start set is the satisfying assignments of the initial formula. From a reached assignment it evaluates each command’s guard; if the guard holds, it copies the assignment and applies that command’s updates. Variables the command does not write stay as they were, which is the same frame condition as in the relation `T`. A state is recorded when it is first generated, so each reachable assignment is expanded once.
 
 No diagram is built. The reachable set is a set of tuples. The verdict is the same test as section 9: `PASS` when no reached tuple satisfies `Bad`, `FAIL` when one does. Agreement between the two checkers is an independent check of the shared guarded-command semantics, not a second implementation of OxiDD.
 
-## 11. What OxiDD supplies, and what this project implements
+## 12. What OxiDD supplies, and what this project implements
 
 OxiDD (https://oxidd.net/, repository https://github.com/OxiDD/oxidd, Python package `oxidd` 0.13.0) is the decision-diagram engine. The TACAS 2024 paper is N. Husung, C. Dubslaff, H. Hermanns, and M. A. Köhl, *OxiDD: A Safe, Concurrent, Modular, and Performant Decision Diagram Framework in Rust*. The operations this checker asks OxiDD to perform are the BDD ones: constructing variables, the Boolean connectives, existential quantification, simultaneous substitution, function equality, satisfiability, and node counts. The package also applies the reduction rules that make those diagrams canonical for the declared order. This project does not implement a unique table, a computed table, or a relational-product kernel.
 
-What this repository implements, above that engine, is the model-checking layer: compiling each guarded command to a transition function with frame conditions, forming `T`, computing the forward image `Post` and the simultaneous rename, iterating `R OR PostCurrent(R)` until equality, and deciding `Reach AND Bad`. The explicit breadth-first search is the reference implementation of the same commands.
+What this repository implements, above that engine, is the model-checking layer: compiling each guarded command to a transition function with frame conditions, forming `T`, computing the forward image `Post` and the simultaneous rename, iterating `R OR PostCurrent(R)` until equality, and deciding `Reach AND Bad`. On `FAIL`, the same image is repeated to keep the cumulative layers, and a symbolic preimage walks one shortest concrete trace back to an initial state. The explicit breadth-first search is the reference implementation of the same commands. It is not the source of that trace.
 
-## 12. A small reachable diagram is not a cheap iteration
+## 13. A small reachable diagram is not a cheap iteration
 
 `toggle_n` is a different model, used here only for this point. It has `n` bits, starts at the all-false vector, and has one command per bit whose guard is true and whose update flips that bit. Every Boolean vector is reachable, so the characteristic function of the reachable set is the constant true function. Under any variable order that function is a single terminal node. The diagram at the end can be tiny.
 
@@ -155,4 +172,4 @@ Variable order can change how many nodes those diagrams use, and how long the op
 
 ## Sources
 
-The definitions of characteristic functions, current and next variables, frame conditions, image and preimage, and ROBDD canonicity follow Baier and Katoen, *Principles of Model Checking*, §2.1 (transition systems), §3.3 (safety and invariants), and §6.7.1–§6.7.4 (switching functions, symbolic encoding, ordered BDDs, and the algorithms inside a BDD package). Those sections are the ones named in `BDD_THEORY_NOTES.md`. The forward loop `R OR PostCurrent(R)` for `G NOT Bad` is this project’s algorithm. The textbook’s symbolic development is the backward preimage and the CTL fixpoints, which are not implemented here.
+The definitions of characteristic functions, current and next variables, frame conditions, image and preimage, and ROBDD canonicity follow Baier and Katoen, *Principles of Model Checking*, §2.1 (transition systems), §3.3 (safety and invariants), and §6.7.1–§6.7.4 (switching functions, symbolic encoding, ordered BDDs, and the algorithms inside a BDD package). Those sections are the ones named in `BDD_THEORY_NOTES.md`. The forward loop `R OR PostCurrent(R)` for `G NOT Bad` is this project’s algorithm. The textbook’s symbolic CTL development is a backward preimage fixpoint, which this checker does not implement. The trace in section 10 uses a preimage only to walk back through layers that the forward image already built.
