@@ -10,7 +10,7 @@ import csv
 from pathlib import Path
 
 from bdd_smc.benchmark import HEADER
-from bdd_smc.plots import RuntimeMedianMark, plot_toggle_csv
+from bdd_smc.plots import RuntimeMedianMark, TogglePlots, plot_toggle_csv
 
 
 def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -116,7 +116,7 @@ def test_runtime_points_report_sample_size_and_warmup_failure(tmp_path: Path) ->
 
     Fewer than three is incomplete. A warmup ERROR on that engine and n is an
     unsuccessful warmup. Those marks are read from the plot result, and the
-    figure title repeats them.
+    figure annotates only the conditions that hold.
     """
     csv_path = tmp_path / "marks.csv"
     _write_csv(
@@ -165,18 +165,100 @@ def test_runtime_points_report_sample_size_and_warmup_failure(tmp_path: Path) ->
             ),
         ],
     }
-    assert plotted.runtime_lines["explicit"].axes.get_title() == (
-        "explicit n=4: 3 runs, unsuccessful warmup; "
-        "explicit n=6: 2 runs, incomplete; "
-        "symbolic n=4: 1 run, incomplete"
+    assert plotted.runtime_lines["explicit"].axes.get_title() == "Median Total Runtime"
+    annotations = _runtime_annotation_texts(plotted)
+    assert "unsuccessful warmup" in annotations
+    assert "incomplete" in annotations
+
+
+def _runtime_annotation_texts(plotted: TogglePlots) -> list[str]:
+    axes = plotted.runtime_lines["explicit"].axes
+    return [text.get_text() for text in axes.texts]
+
+
+def test_complete_table_uses_short_runtime_title_without_annotations(tmp_path: Path) -> None:
+    """Three valid runs and no warmup error keep the short title and stay quiet."""
+    csv_path = tmp_path / "complete.csv"
+    _write_csv(
+        csv_path,
+        [
+            _row("4", "explicit", "1", "16", "1.0"),
+            _row("4", "explicit", "2", "16", "3.0"),
+            _row("4", "explicit", "3", "16", "2.0"),
+            _row("4", "symbolic", "1", "16", "0.5", nodes="3"),
+            _row("4", "symbolic", "2", "16", "1.5", nodes="5"),
+            _row("4", "symbolic", "3", "16", "0.4", nodes="4"),
+        ],
     )
+
+    plotted = plot_toggle_csv(csv_path)
+
+    assert plotted.runtime_lines["explicit"].axes.get_title() == "Median Total Runtime"
+    annotations = " ".join(_runtime_annotation_texts(plotted))
+    assert "incomplete" not in annotations
+    assert "unsuccessful warmup" not in annotations
+
+
+def test_fewer_than_three_valid_runs_annotates_incomplete(tmp_path: Path) -> None:
+    """A size with fewer than three valid measured runs is marked incomplete."""
+    csv_path = tmp_path / "incomplete.csv"
+    _write_csv(
+        csv_path,
+        [
+            _row("4", "explicit", "1", "16", "1.0"),
+            _row("4", "explicit", "2", "16", "3.0"),
+            _row("4", "symbolic", "1", "16", "0.5", nodes="3"),
+            _row("4", "symbolic", "2", "16", "1.5", nodes="5"),
+            _row("4", "symbolic", "3", "16", "0.4", nodes="4"),
+        ],
+    )
+
+    plotted = plot_toggle_csv(csv_path)
+
+    assert "incomplete" in _runtime_annotation_texts(plotted)
+
+
+def test_warmup_error_annotates_unsuccessful_warmup(tmp_path: Path) -> None:
+    """A warmup ERROR is annotated, and a table without one stays quiet."""
+    failed = tmp_path / "warmup-error.csv"
+    _write_csv(
+        failed,
+        [
+            _row("4", "explicit", "warmup", "16", "", verdict="ERROR", reason="RuntimeError: boom"),
+            _row("4", "explicit", "1", "16", "1.0"),
+            _row("4", "explicit", "2", "16", "3.0"),
+            _row("4", "explicit", "3", "16", "2.0"),
+            _row("4", "symbolic", "1", "16", "0.5", nodes="3"),
+            _row("4", "symbolic", "2", "16", "1.5", nodes="5"),
+            _row("4", "symbolic", "3", "16", "0.4", nodes="4"),
+        ],
+    )
+    clean = tmp_path / "no-warmup-error.csv"
+    _write_csv(
+        clean,
+        [
+            _row("4", "explicit", "warmup", "16", "0.1"),
+            _row("4", "explicit", "1", "16", "1.0"),
+            _row("4", "explicit", "2", "16", "3.0"),
+            _row("4", "explicit", "3", "16", "2.0"),
+            _row("4", "symbolic", "1", "16", "0.5", nodes="3"),
+            _row("4", "symbolic", "2", "16", "1.5", nodes="5"),
+            _row("4", "symbolic", "3", "16", "0.4", nodes="4"),
+        ],
+    )
+
+    with_error = plot_toggle_csv(failed)
+    without_error = plot_toggle_csv(clean)
+
+    assert "unsuccessful warmup" in _runtime_annotation_texts(with_error)
+    assert "unsuccessful warmup" not in _runtime_annotation_texts(without_error)
 
 
 def test_warmup_error_with_no_completed_runs_stays_on_the_figure(tmp_path: Path) -> None:
     """A warmup ERROR and zero PASS/FAIL runs is still incomplete and unsuccessful.
 
     The median series has no point for that engine and size. The plot result
-    and the figure title still name it.
+    and a figure annotation still name it.
     """
     csv_path = tmp_path / "warmup-only.csv"
     _write_csv(
@@ -200,9 +282,8 @@ def test_warmup_error_with_no_completed_runs_stays_on_the_figure(tmp_path: Path)
             unsuccessful_warmup=True,
         )
     ]
-    assert plotted.runtime_lines["explicit"].axes.get_title().startswith(
-        "explicit n=4: 0 runs, incomplete, unsuccessful warmup"
-    )
+    annotations = _runtime_annotation_texts(plotted)
+    assert "incomplete, unsuccessful warmup" in annotations
 
 
 def _row(
