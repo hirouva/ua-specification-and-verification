@@ -29,9 +29,21 @@ def test_list_models_lists_mutex_fixtures_and_not_the_false_initial_helper() -> 
 
     assert result.returncode == 0
     names = result.stdout.split()
-    assert names == ["mutex-safe", "mutex-unsafe", "railroad-textbook"]
+    assert names == [
+        "mutex-safe",
+        "mutex-unsafe",
+        "railroad-textbook",
+        "railroad-corrected",
+    ]
     assert "false-initial" not in result.stdout
     assert "vacuous" not in result.stdout
+
+
+def test_check_railroad_corrected_explicit_reports_pass() -> None:
+    result = _run("check", "railroad-corrected", "--engine", "explicit")
+
+    assert result.returncode == 0
+    assert result.stdout == "PASS\n"
 
 
 def test_check_mutex_safe_explicit_reports_pass() -> None:

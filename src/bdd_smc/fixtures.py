@@ -105,6 +105,17 @@ _TEXTBOOK_RAILROAD_ROWS: tuple[tuple[tuple[str, int, str], str, tuple[str, int, 
     (("in", 0, "up"), "exit", ("far", 0, "up")),
 )
 
+# Project edit of the transcription. These three rows are not a textbook figure.
+_CORRECTED_RAILROAD_OMITTED: frozenset[
+    tuple[tuple[str, int, str], str, tuple[str, int, str]]
+] = frozenset(
+    {
+        (("near", 1, "up"), "enter", ("in", 1, "up")),
+        (("near", 3, "down"), "raise", ("near", 0, "up")),
+        (("near", 0, "up"), "enter", ("in", 0, "up")),
+    }
+)
+
 
 def _railroad_bits(state: tuple[str, int, str]) -> tuple[int, ...]:
     train, controller, gate = state
@@ -134,6 +145,34 @@ def _railroad_updates(bits: tuple[int, ...]) -> dict[str, Expr]:
     }
 
 
+def _railroad_commands(
+    rows: tuple[tuple[tuple[str, int, str], str, tuple[str, int, str]], ...],
+) -> tuple[GuardedCommand, ...]:
+    commands = []
+    for source, action, target in rows:
+        train, controller, gate = source
+        commands.append(
+            GuardedCommand(
+                name=f"{action}_{train}_{controller}_{gate}",
+                guard=_railroad_guard(_railroad_bits(source)),
+                updates=_railroad_updates(_railroad_bits(target)),
+            )
+        )
+    return tuple(commands)
+
+
+def _railroad_model(name: str, commands: tuple[GuardedCommand, ...]) -> Model:
+    return Model(
+        name=name,
+        variables=_RAILROAD_VARIABLES,
+        initial=_railroad_guard(_railroad_bits(("far", 0, "up"))),
+        bad=_conjunction(
+            (Var("train_b0"), Not(Var("train_b1")), Var("gate_up"))
+        ),
+        commands=commands,
+    )
+
+
 def railroad_textbook() -> Model:
     """Figure 2.16 as a project guarded-command encoding.
 
@@ -143,29 +182,30 @@ def railroad_textbook() -> Model:
     ``11`` is unused. Bad is train in and gate up. The initial state is
     ``(far, 0, up)``.
     """
-    commands = []
-    for source, action, target in _TEXTBOOK_RAILROAD_ROWS:
-        train, controller, gate = source
-        commands.append(
-            GuardedCommand(
-                name=f"{action}_{train}_{controller}_{gate}",
-                guard=_railroad_guard(_railroad_bits(source)),
-                updates=_railroad_updates(_railroad_bits(target)),
-            )
-        )
-    return Model(
-        name="railroad-textbook",
-        variables=_RAILROAD_VARIABLES,
-        initial=_railroad_guard(_railroad_bits(("far", 0, "up"))),
-        bad=_conjunction(
-            (Var("train_b0"), Not(Var("train_b1")), Var("gate_up"))
-        ),
-        commands=tuple(commands),
+    return _railroad_model(
+        "railroad-textbook",
+        _railroad_commands(_TEXTBOOK_RAILROAD_ROWS),
     )
+
+
+def railroad_corrected() -> Model:
+    """Project-defined edit of the Figure 2.16 transcription.
+
+    Same five-bit encoding, initial state ``(far, 0, up)``, and bad predicate
+    (train in and gate up) as ``railroad-textbook``. This is not a textbook
+    figure. It omits exactly three transcribed transitions: enter from
+    ``(near, 1, up)`` to ``(in, 1, up)``, raise from ``(near, 3, down)`` to
+    ``(near, 0, up)``, and enter from ``(near, 0, up)`` to ``(in, 0, up)``.
+    """
+    rows = tuple(
+        row for row in _TEXTBOOK_RAILROAD_ROWS if row not in _CORRECTED_RAILROAD_OMITTED
+    )
+    return _railroad_model("railroad-corrected", _railroad_commands(rows))
 
 
 NAMED_MODELS = {
     "mutex-safe": mutex_safe,
     "mutex-unsafe": mutex_unsafe,
     "railroad-textbook": railroad_textbook,
+    "railroad-corrected": railroad_corrected,
 }
