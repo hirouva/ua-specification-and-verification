@@ -62,14 +62,18 @@ class BenchmarkCounts:
 
     successful: int
     skipped: int
-    failed: int
+    execution_errors: int
 
 
 def _counts(rows: list[dict[str, str]]) -> BenchmarkCounts:
     successful = sum(1 for row in rows if row["verdict"] in {"PASS", "FAIL"})
     skipped = sum(1 for row in rows if row["verdict"] == "SKIPPED_LIMIT")
-    failed = sum(1 for row in rows if row["verdict"] == "ERROR")
-    return BenchmarkCounts(successful=successful, skipped=skipped, failed=failed)
+    execution_errors = sum(1 for row in rows if row["verdict"] == "ERROR")
+    return BenchmarkCounts(
+        successful=successful,
+        skipped=skipped,
+        execution_errors=execution_errors,
+    )
 
 
 def run_toggle(sizes: list[int], out: Path, *, state_limit: int = DEFAULT_STATE_LIMIT) -> BenchmarkCounts:

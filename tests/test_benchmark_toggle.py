@@ -114,7 +114,7 @@ def test_state_limit_below_reachable_count_keeps_skipped_row(tmp_path: Path) -> 
     assert meta["explicit_state_limit"] == 1
     assert counts.successful == 3
     assert counts.skipped == 3
-    assert counts.failed == 0
+    assert counts.execution_errors == 0
 
 
 def test_warmup_exception_is_recorded_and_later_runs_remain(monkeypatch, tmp_path: Path) -> None:
@@ -184,7 +184,7 @@ def test_benchmark_exits_zero_when_clean_and_one_after_an_error(monkeypatch, tmp
     assert (tmp_path / "clean.meta.json").is_file()
     assert "successful=6" in printed
     assert "skipped=0" in printed
-    assert "failed=0" in printed
+    assert "execution_errors=0" in printed
 
     calls = {"explicit": 0}
 
@@ -203,7 +203,46 @@ def test_benchmark_exits_zero_when_clean_and_one_after_an_error(monkeypatch, tmp
     assert code == 1
     assert "successful=6" in printed
     assert "skipped=0" in printed
-    assert "failed=1" in printed
+    assert "execution_errors=1" in printed
+
+
+def test_later_size_is_recorded_when_an_earlier_run_raises(monkeypatch, tmp_path: Path) -> None:
+    calls = {"explicit": 0}
+
+    def exploding_explicit(model, **kwargs):
+        calls["explicit"] += 1
+        if calls["explicit"] == 1:
+            raise RuntimeError("first size broke")
+        return explicit_check(model, state_limit=kwargs.get("state_limit", 4096))
+
+    monkeypatch.setattr("bdd_smc.explicit.check", exploding_explicit)
+
+    out = tmp_path / "toggle.csv"
+    run_toggle([1, 2], out)
+    rows = _rows(out)
+    later = [row for row in rows if row["n"] == "2"]
+
+    assert any(row["n"] == "1" and row["verdict"] == "ERROR" for row in rows)
+    assert [row["run"] for row in later if row["engine"] == "explicit"] == ["1", "2", "3"]
+    assert [row["run"] for row in later if row["engine"] == "symbolic"] == ["1", "2", "3"]
+    assert all(row["verdict"] == "FAIL" for row in later)
+
+
+def test_plot_failure_still_exits_one_when_a_run_raised(monkeypatch, tmp_path: Path) -> None:
+    def exploding_explicit(model, **kwargs):
+        raise RuntimeError("warmup broke")
+
+    def exploding_plot(csv_path):
+        raise RuntimeError("plot broke")
+
+    monkeypatch.setattr("bdd_smc.explicit.check", exploding_explicit)
+    monkeypatch.setattr("bdd_smc.cli.plot_toggle_csv", exploding_plot)
+
+    out = tmp_path / "broken.csv"
+    code = main(["benchmark", "toggle", "--sizes", "1", "--out", str(out)])
+
+    assert out.is_file()
+    assert code == 1
 
 
 def test_completed_explicit_run_at_the_state_limit_is_fail(tmp_path: Path) -> None:

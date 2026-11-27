@@ -14,6 +14,8 @@ import csv
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
+from bdd_smc.benchmark import MEASURED_RUNS
+
 
 @dataclass(frozen=True)
 class RuntimeMedianMark:
@@ -57,8 +59,9 @@ def plot_toggle_csv(csv_path: Path) -> TogglePlots:
             label=engine,
         )
         runtime_lines[engine] = drawn
-        for (n, seconds), mark in zip(series, marks[engine], strict=True):
-            runtime_axes.annotate(str(mark.valid_measured_runs), (n, seconds))
+        marks_for_n = {mark.n: mark for mark in marks[engine]}
+        for n, seconds in series:
+            runtime_axes.annotate(str(marks_for_n[n].valid_measured_runs), (n, seconds))
     runtime_axes.set_xlabel("n")
     runtime_axes.set_ylabel("median runtime_seconds")
     runtime_axes.set_title(_runtime_title(marks))
@@ -121,21 +124,23 @@ def _median_runtime(rows: list[dict[str, str]]) -> dict[str, list[tuple[int, flo
 
 def _runtime_marks(rows: list[dict[str, str]]) -> dict[str, list[RuntimeMedianMark]]:
     counts: dict[tuple[str, int], int] = defaultdict(int)
+    present: set[tuple[str, int]] = set()
     warmup_failed: set[tuple[str, int]] = set()
     for row in rows:
         key = (row["engine"], int(row["n"]))
+        present.add(key)
         if row["run"] == "warmup" and row["verdict"] == "ERROR":
             warmup_failed.add(key)
         if _completed(row):
             counts[key] += 1
     marks: dict[str, list[RuntimeMedianMark]] = {"explicit": [], "symbolic": []}
     for engine in ("explicit", "symbolic"):
-        sizes = sorted(n for eng, n in counts if eng == engine)
+        sizes = sorted(n for eng, n in present if eng == engine)
         marks[engine] = [
             RuntimeMedianMark(
                 n=n,
                 valid_measured_runs=counts[(engine, n)],
-                incomplete=counts[(engine, n)] < 3,
+                incomplete=counts[(engine, n)] < MEASURED_RUNS,
                 unsuccessful_warmup=(engine, n) in warmup_failed,
             )
             for n in sizes
