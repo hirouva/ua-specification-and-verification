@@ -95,7 +95,7 @@ On the committed medians, the explicit total is smaller at `n` = 4 and `n` = 6, 
 
 ## Clean-environment check
 
-A new virtual environment, separate from any existing `.venv`, installed the project without the notebook extra. Python 3.14.7. Jupyter was not installed. The suite then passed: 91 tests.
+A new virtual environment, separate from any existing `.venv`, installed the project without the notebook extra. Python 3.14.7. Jupyter was not installed. The suite then passed: 101 tests.
 
 ```bash
 python3 -m venv /tmp/bdd-smc-issue24-venv
@@ -103,7 +103,7 @@ python3 -m venv /tmp/bdd-smc-issue24-venv
 /tmp/bdd-smc-issue24-venv/bin/python -m pytest -q
 ```
 
-Observed result: `91 passed in 4.11s`.
+Observed result: `101 passed in 4.63s`.
 
 ## References
 
