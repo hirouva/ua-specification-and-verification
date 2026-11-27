@@ -11,5 +11,3 @@ Variables are ordered `red`, `yellow`, `green`. A bit is 1 when that lamp is lit
 | `traffic-overlap` | the safe cycle, plus `green_to_red_yellow` | `FAIL` |
 
 Every model starts with only green lit. The safe commands are the only moves on that cycle: green to yellow, yellow to red, and red to green. Each unsafe model keeps those commands and adds one fault from green. `green_to_dark` sets every lamp off. `green_to_red_yellow` sets red and yellow on and green off.
-
-This is not the German traffic light of Example 4.18, which has a physical red-and-yellow phase.
