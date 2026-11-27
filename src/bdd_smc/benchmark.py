@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import platform
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
@@ -38,16 +39,64 @@ def _node_count_cell(count: int | None) -> str:
     return str(count)
 
 
-def run_toggle(sizes: list[int], out: Path, *, state_limit: int = DEFAULT_STATE_LIMIT) -> None:
-    """Discard one warmup per size and engine, then store three measured runs."""
+def _error_row(n: int, engine: str, run: str, exc: Exception) -> dict[str, str]:
+    return {
+        "model": "toggle",
+        "n": str(n),
+        "engine": engine,
+        "run": run,
+        "verdict": "ERROR",
+        "reachable_state_count": "",
+        "runtime_seconds": "",
+        "compile_seconds": "",
+        "fixed_point_seconds": "",
+        "reachable_bdd_node_count": "",
+        "transition_bdd_node_count": "",
+        "reason": f"{type(exc).__name__}: {exc}",
+    }
+
+
+@dataclass(frozen=True)
+class BenchmarkCounts:
+    """Measured PASS/FAIL rows, SKIPPED_LIMIT rows, and ERROR rows including warmup."""
+
+    successful: int
+    skipped: int
+    execution_errors: int
+
+
+def _counts(rows: list[dict[str, str]]) -> BenchmarkCounts:
+    successful = sum(1 for row in rows if row["verdict"] in {"PASS", "FAIL"})
+    skipped = sum(1 for row in rows if row["verdict"] == "SKIPPED_LIMIT")
+    execution_errors = sum(1 for row in rows if row["verdict"] == "ERROR")
+    return BenchmarkCounts(
+        successful=successful,
+        skipped=skipped,
+        execution_errors=execution_errors,
+    )
+
+
+def run_toggle(sizes: list[int], out: Path, *, state_limit: int = DEFAULT_STATE_LIMIT) -> BenchmarkCounts:
+    """Discard one warmup per size and engine, then store three measured runs.
+
+    A raised warmup or measured run becomes an ``ERROR`` row. The rest of the
+    schedule still runs, and the CSV and metadata are written at the end.
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, str]] = []
     for n in sizes:
         model = fixtures.toggle_n(n)
         for _ in range(WARMUP_RUNS):
-            explicit.check(model, state_limit=state_limit)
+            try:
+                explicit.check(model, state_limit=state_limit)
+            except Exception as exc:
+                rows.append(_error_row(n, "explicit", "warmup", exc))
         for run in range(1, MEASURED_RUNS + 1):
-            verdict = explicit.check(model, state_limit=state_limit)
+            try:
+                verdict = explicit.check(model, state_limit=state_limit)
+            except Exception as exc:
+                rows.append(_error_row(n, "explicit", str(run), exc))
+                continue
             rows.append(
                 {
                     "model": "toggle",
@@ -65,9 +114,16 @@ def run_toggle(sizes: list[int], out: Path, *, state_limit: int = DEFAULT_STATE_
                 }
             )
         for _ in range(WARMUP_RUNS):
-            symbolic.check(model)
+            try:
+                symbolic.check(model)
+            except Exception as exc:
+                rows.append(_error_row(n, "symbolic", "warmup", exc))
         for run in range(1, MEASURED_RUNS + 1):
-            result = symbolic.check(model)
+            try:
+                result = symbolic.check(model)
+            except Exception as exc:
+                rows.append(_error_row(n, "symbolic", str(run), exc))
+                continue
             rows.append(
                 {
                     "model": "toggle",
@@ -102,3 +158,4 @@ def run_toggle(sizes: list[int], out: Path, *, state_limit: int = DEFAULT_STATE_
         "variable_order": "interleaved",
     }
     out.with_suffix(".meta.json").write_text(json.dumps(sidecar, indent=2) + "\n")
+    return _counts(rows)

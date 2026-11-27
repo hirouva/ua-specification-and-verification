@@ -45,13 +45,25 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "benchmark":
         try:
             sizes = _parse_sizes(args.sizes)
-            out = Path(args.out)
-            run_toggle(sizes, out)
-            plot_toggle_csv(out)
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 1
-        return 0
+        out = Path(args.out)
+        try:
+            counts = run_toggle(sizes, out)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(
+            f"successful={counts.successful} skipped={counts.skipped} "
+            f"execution_errors={counts.execution_errors}"
+        )
+        try:
+            plot_toggle_csv(out)
+        except Exception as exc:
+            print(f"plot failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 1
+        return 1 if counts.execution_errors else 0
 
     return run_check(args.name, args.engine)
 

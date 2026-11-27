@@ -10,7 +10,7 @@ import csv
 from pathlib import Path
 
 from bdd_smc.benchmark import HEADER
-from bdd_smc.plots import plot_toggle_csv
+from bdd_smc.plots import RuntimeMedianMark, plot_toggle_csv
 
 
 def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -109,6 +109,100 @@ def test_median_plots_use_only_completed_rows_with_a_runtime(tmp_path: Path) -> 
         "symbolic": [(4, 6.0)],
     }
     assert plotted.reachable_nodes == [(16, 4.0)]
+
+
+def test_runtime_points_report_sample_size_and_warmup_failure(tmp_path: Path) -> None:
+    """Each runtime point says how many measured runs it used.
+
+    Fewer than three is incomplete. A warmup ERROR on that engine and n is an
+    unsuccessful warmup. Those marks are read from the plot result, and the
+    figure title repeats them.
+    """
+    csv_path = tmp_path / "marks.csv"
+    _write_csv(
+        csv_path,
+        [
+            _row("4", "explicit", "warmup", "16", "", verdict="ERROR", reason="RuntimeError: boom"),
+            _row("4", "explicit", "1", "16", "1.0"),
+            _row("4", "explicit", "2", "16", "3.0"),
+            _row("4", "explicit", "3", "16", "2.0"),
+            _row("6", "explicit", "1", "64", "10"),
+            _row("6", "explicit", "2", "64", "30"),
+            _row("6", "explicit", "3", "64", "", verdict="ERROR", reason="RuntimeError: boom"),
+            _row("4", "symbolic", "1", "16", "4", nodes="2"),
+            _row("4", "symbolic", "2", "16", "0", verdict="SKIPPED_LIMIT", reason="limit"),
+            _row("4", "symbolic", "3", "16", "1", verdict="ERROR", reason="RuntimeError: boom"),
+        ],
+    )
+
+    plotted = plot_toggle_csv(csv_path)
+
+    assert plotted.runtime_seconds == {
+        "explicit": [(4, 2.0), (6, 20.0)],
+        "symbolic": [(4, 4.0)],
+    }
+    assert plotted.runtime_marks == {
+        "explicit": [
+            RuntimeMedianMark(
+                n=4,
+                valid_measured_runs=3,
+                incomplete=False,
+                unsuccessful_warmup=True,
+            ),
+            RuntimeMedianMark(
+                n=6,
+                valid_measured_runs=2,
+                incomplete=True,
+                unsuccessful_warmup=False,
+            ),
+        ],
+        "symbolic": [
+            RuntimeMedianMark(
+                n=4,
+                valid_measured_runs=1,
+                incomplete=True,
+                unsuccessful_warmup=False,
+            ),
+        ],
+    }
+    assert plotted.runtime_lines["explicit"].axes.get_title() == (
+        "explicit n=4: 3 runs, unsuccessful warmup; "
+        "explicit n=6: 2 runs, incomplete; "
+        "symbolic n=4: 1 run, incomplete"
+    )
+
+
+def test_warmup_error_with_no_completed_runs_stays_on_the_figure(tmp_path: Path) -> None:
+    """A warmup ERROR and zero PASS/FAIL runs is still incomplete and unsuccessful.
+
+    The median series has no point for that engine and size. The plot result
+    and the figure title still name it.
+    """
+    csv_path = tmp_path / "warmup-only.csv"
+    _write_csv(
+        csv_path,
+        [
+            _row("4", "explicit", "warmup", "", "", verdict="ERROR", reason="RuntimeError: boom"),
+            _row("4", "symbolic", "1", "16", "0.5", nodes="3"),
+            _row("4", "symbolic", "2", "16", "1.5", nodes="5"),
+            _row("4", "symbolic", "3", "16", "0.4", nodes="4"),
+        ],
+    )
+
+    plotted = plot_toggle_csv(csv_path)
+
+    assert plotted.runtime_seconds["explicit"] == []
+    assert plotted.runtime_marks["explicit"] == [
+        RuntimeMedianMark(
+            n=4,
+            valid_measured_runs=0,
+            incomplete=True,
+            unsuccessful_warmup=True,
+        )
+    ]
+    assert plotted.runtime_lines["explicit"].axes.get_title().startswith(
+        "explicit n=4: 0 runs, incomplete, unsuccessful warmup"
+    )
 
 
 def _row(
