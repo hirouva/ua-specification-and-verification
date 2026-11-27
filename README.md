@@ -41,7 +41,7 @@ python -m bdd_smc check mutex-unsafe --engine symbolic
 python -m bdd_smc check mutex-unsafe --engine both
 ```
 
-`--engine both` prints the symbolic verdict and then whether the explicit and symbolic reachable sets agree.
+`--engine both` prints the symbolic verdict and then whether the explicit and symbolic reachable sets agree. A symbolic `FAIL`, including `--engine both` when the engines agree on `FAIL`, then prints one shortest symbolic trace. A `PASS` prints the verdict only. `--engine explicit` prints the verdict only.
 
 The recorded `toggle_n` benchmark, including the two plots written beside the CSV:
 
@@ -57,7 +57,7 @@ A model is a list of Boolean variables, an initial condition, a bad predicate, a
 
 The explicit checker explores those commands by breadth-first search over concrete assignments. It does not build diagrams. Its reported runtime is that search only.
 
-The symbolic checker compiles the initial condition, the bad predicate, and the transition relation into OxiDD functions over a current-state vector and a distinct next-state vector, in interleaved order. It then iterates the forward image: states reachable so far, or reachable in one more step. The loop stops when that set stops growing. The verdict is whether the reachable set meets `Bad`.
+The symbolic checker compiles the initial condition, the bad predicate, and the transition relation into OxiDD functions over a current-state vector and a distinct next-state vector, in interleaved order. It then iterates the forward image: states reachable so far, or reachable in one more step. The loop stops when that set stops growing. The verdict is whether the reachable set meets `Bad`. On `FAIL`, a separate operation repeats that image, keeps the cumulative layers, and walks one shortest concrete trace backward by symbolic preimage. That path is not taken from the breadth-first search.
 
 `--engine both` runs both checkers on the same model and reports agreement of the verdict and of the reached assignments.
 
@@ -65,9 +65,16 @@ A step-by-step account of the image, the rename from next-state variables back t
 
 ## Mutex verdicts
 
-`mutex-safe` is two processes and four commands. The bad state is both processes in their critical sections. That state is not reachable, so both engines print `PASS`. With `--engine both` the next line is `Engines agree: YES`.
+`mutex-safe` is two processes and four commands. The bad state is both processes in their critical sections. That state is not reachable, so both engines print `PASS`. A passing check has no trace. With `--engine both` the next line is `Engines agree: YES`.
 
-`mutex-unsafe` is the same model plus one command that can enter the bad state from a reachable state. Both engines print `FAIL`, and `--engine both` again reports `Engines agree: YES`.
+`mutex-unsafe` is the same model plus one command that can enter the bad state from a reachable state. The explicit engine prints only `FAIL`. The symbolic engine prints `FAIL` and one shortest symbolic trace:
+
+```text
+FAIL
+(0, 0) -> (1, 0) -> (1, 1)
+```
+
+`--engine both` prints that same `FAIL`, then `Engines agree: YES`, then the same trace. A `PASS` has no trace.
 
 ## Timing boundaries
 
