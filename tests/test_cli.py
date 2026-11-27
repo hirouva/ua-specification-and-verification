@@ -210,6 +210,30 @@ def test_both_skipped_limit_on_pass_prints_no_trace(capsys) -> None:
     assert captured.out == "PASS\nCross-check: SKIPPED (explicit state limit exceeded)\n"
 
 
+def test_benchmark_rejects_a_size_below_one(tmp_path, capsys) -> None:
+    import bdd_smc.cli as cli
+
+    code = cli.main(["benchmark", "toggle", "--sizes", "0,-1", "--out", str(tmp_path / "toggle.csv")])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert "Traceback" not in captured.err
+    assert "toggle size must be at least 1" in captured.err
+    assert not (tmp_path / "toggle.csv").exists()
+
+
+def test_benchmark_rejects_a_non_integer_size(tmp_path, capsys) -> None:
+    import bdd_smc.cli as cli
+
+    code = cli.main(["benchmark", "toggle", "--sizes", "4,nope", "--out", str(tmp_path / "toggle.csv")])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert "Traceback" not in captured.err
+    assert "nope" in captured.err
+    assert not (tmp_path / "toggle.csv").exists()
+
+
 def test_benchmark_command_does_not_generate_a_counterexample(monkeypatch, tmp_path) -> None:
     import bdd_smc.cli as cli
 

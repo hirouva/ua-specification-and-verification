@@ -86,10 +86,14 @@ def _median(values: list[float]) -> float:
     return float(ordered[middle - 1] + ordered[middle]) / 2
 
 
+def _completed(row: dict[str, str]) -> bool:
+    return row["verdict"] in {"PASS", "FAIL"} and row["runtime_seconds"] != ""
+
+
 def _median_runtime(rows: list[dict[str, str]]) -> dict[str, list[tuple[int, float]]]:
     grouped: dict[tuple[str, int], list[float]] = defaultdict(list)
     for row in rows:
-        if row["runtime_seconds"] == "":
+        if not _completed(row):
             continue
         grouped[(row["engine"], int(row["n"]))].append(float(row["runtime_seconds"]))
     series: dict[str, list[tuple[int, float]]] = {"explicit": [], "symbolic": []}
@@ -103,7 +107,9 @@ def _median_reachable_nodes(rows: list[dict[str, str]]) -> list[tuple[int, float
     nodes: dict[int, list[float]] = defaultdict(list)
     states: dict[int, list[float]] = defaultdict(list)
     for row in rows:
-        if row["engine"] != "symbolic" or row["reachable_bdd_node_count"] == "":
+        if row["engine"] != "symbolic" or not _completed(row):
+            continue
+        if row["reachable_bdd_node_count"] == "":
             continue
         size = int(row["n"])
         nodes[size].append(float(row["reachable_bdd_node_count"]))

@@ -43,13 +43,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "benchmark":
-        sizes = [int(part) for part in args.sizes.split(",")]
-        out = Path(args.out)
-        run_toggle(sizes, out)
-        plot_toggle_csv(out)
+        try:
+            sizes = _parse_sizes(args.sizes)
+            out = Path(args.out)
+            run_toggle(sizes, out)
+            plot_toggle_csv(out)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
         return 0
 
     return run_check(args.name, args.engine)
+
+
+def _parse_sizes(text: str) -> list[int]:
+    sizes: list[int] = []
+    for part in text.split(","):
+        try:
+            sizes.append(int(part))
+        except ValueError:
+            raise ValueError(f"size must be an integer, got {part!r}") from None
+    return sizes
 
 
 def run_check(name: str, engine: str, *, state_limit: int = 4096) -> int:

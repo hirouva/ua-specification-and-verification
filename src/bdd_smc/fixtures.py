@@ -56,6 +56,8 @@ def toggle_n(n: int) -> Model:
 
     Bad is the single state in which every bit is true.
     """
+    if n < 1:
+        raise ValueError(f"toggle size must be at least 1, got {n}")
     names = tuple(f"b_{index}" for index in range(n))
     variables = tuple(Var(name) for name in names)
     return Model(
