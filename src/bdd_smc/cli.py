@@ -11,6 +11,7 @@ from bdd_smc.plots import plot_toggle_csv
 from bdd_smc.cross_check import CrossCheckError, cross_check
 from bdd_smc.explicit import check as explicit_check
 from bdd_smc.fixtures import NAMED_MODELS
+from bdd_smc.model import Model
 from bdd_smc.symbolic import check as symbolic_check
 from bdd_smc.symbolic import shortest_counterexample
 
@@ -83,7 +84,7 @@ def run_check(name: str, engine: str, *, state_limit: int = 4096) -> int:
         return 1
 
 
-def _print_trace(model) -> None:
+def _print_trace(model: Model) -> None:
     trace = shortest_counterexample(model)
     if trace is not None:
         print(_format_trace(trace))

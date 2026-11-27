@@ -181,6 +181,7 @@ def _pick_current_state(
     for level in compiled.current_numbers:
         bit = cube[level]
         if bit is None:
+            # One satisfying assignment for a don't-care variable, not a missing value.
             bits.append(0)
         else:
             bits.append(1 if bit else 0)

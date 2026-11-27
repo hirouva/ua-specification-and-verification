@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from bdd_smc.expressions import evaluate
+from test_symbolic_counterexample import _holds
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -63,11 +63,6 @@ def test_check_mutex_unsafe_symbolic_reports_fail() -> None:
     assert result.returncode == 0
     assert "FAIL" in result.stdout
     assert "PASS" not in result.stdout
-
-
-def _holds(model, predicate, state) -> bool:
-    environment = dict(zip(model.variables, state, strict=True))
-    return bool(evaluate(predicate, environment))
 
 
 def _printed_trace(stdout: str) -> tuple[tuple[int, ...], ...]:
