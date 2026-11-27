@@ -59,12 +59,10 @@ def plot_toggle_csv(csv_path: Path) -> TogglePlots:
             label=engine,
         )
         runtime_lines[engine] = drawn
-        marks_for_n = {mark.n: mark for mark in marks[engine]}
-        for n, seconds in series:
-            runtime_axes.annotate(str(marks_for_n[n].valid_measured_runs), (n, seconds))
+        _annotate_runtime_conditions(runtime_axes, series, marks[engine])
     runtime_axes.set_xlabel("n")
     runtime_axes.set_ylabel("median runtime_seconds")
-    runtime_axes.set_title(_runtime_title(marks))
+    runtime_axes.set_title("Median Total Runtime")
     runtime_axes.legend()
     runtime_figure.tight_layout()
     runtime_figure.savefig(runtime_png)
@@ -148,21 +146,18 @@ def _runtime_marks(rows: list[dict[str, str]]) -> dict[str, list[RuntimeMedianMa
     return marks
 
 
-def _runtime_title(marks: dict[str, list[RuntimeMedianMark]]) -> str:
-    parts: list[str] = []
-    for engine in ("explicit", "symbolic"):
-        for mark in marks[engine]:
-            noun = "run" if mark.valid_measured_runs == 1 else "runs"
-            label = f"{engine} n={mark.n}: {mark.valid_measured_runs} {noun}"
-            notes: list[str] = []
-            if mark.incomplete:
-                notes.append("incomplete")
-            if mark.unsuccessful_warmup:
-                notes.append("unsuccessful warmup")
-            if notes:
-                label = f"{label}, {', '.join(notes)}"
-            parts.append(label)
-    return "; ".join(parts)
+def _annotate_runtime_conditions(axes, series, marks: list[RuntimeMedianMark]) -> None:
+    """Name an incomplete size or unsuccessful warmup only when that condition holds."""
+    point = {n: seconds for n, seconds in series}
+    for mark in marks:
+        labels: list[str] = []
+        if mark.incomplete:
+            labels.append("incomplete")
+        if mark.unsuccessful_warmup:
+            labels.append("unsuccessful warmup")
+        if not labels:
+            continue
+        axes.annotate(", ".join(labels), (mark.n, point.get(mark.n, 0.0)))
 
 
 def _median_reachable_nodes(rows: list[dict[str, str]]) -> list[tuple[int, float]]:
