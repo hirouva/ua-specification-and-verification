@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from bdd_smc.expressions import And, Const, Expr, Not, Var
 from bdd_smc.model import GuardedCommand, Model
+from bdd_smc.textbook_fixtures import traffic_dark, traffic_overlap, traffic_safe
 
 
 def mutex_safe() -> Model:
@@ -206,6 +207,9 @@ def railroad_corrected() -> Model:
 NAMED_MODELS = {
     "mutex-safe": mutex_safe,
     "mutex-unsafe": mutex_unsafe,
+    "traffic-safe": traffic_safe,
+    "traffic-dark": traffic_dark,
+    "traffic-overlap": traffic_overlap,
     "railroad-textbook": railroad_textbook,
     "railroad-corrected": railroad_corrected,
 }

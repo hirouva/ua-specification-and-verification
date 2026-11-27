@@ -32,6 +32,9 @@ def test_list_models_lists_mutex_fixtures_and_not_the_false_initial_helper() -> 
     assert names == [
         "mutex-safe",
         "mutex-unsafe",
+        "traffic-safe",
+        "traffic-dark",
+        "traffic-overlap",
         "railroad-textbook",
         "railroad-corrected",
     ]
