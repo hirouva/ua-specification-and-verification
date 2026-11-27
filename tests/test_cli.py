@@ -29,7 +29,13 @@ def test_list_models_lists_mutex_fixtures_and_not_the_false_initial_helper() -> 
 
     assert result.returncode == 0
     names = result.stdout.split()
-    assert names == ["mutex-safe", "mutex-unsafe"]
+    assert names == [
+        "mutex-safe",
+        "mutex-unsafe",
+        "traffic-safe",
+        "traffic-dark",
+        "traffic-overlap",
+    ]
     assert "false-initial" not in result.stdout
     assert "vacuous" not in result.stdout
 
