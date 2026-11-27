@@ -46,12 +46,15 @@ def main(argv: list[str] | None = None) -> int:
         try:
             sizes = _parse_sizes(args.sizes)
             out = Path(args.out)
-            run_toggle(sizes, out)
+            counts = run_toggle(sizes, out)
+            print(
+                f"successful={counts.successful} skipped={counts.skipped} failed={counts.failed}"
+            )
             plot_toggle_csv(out)
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 1
-        return 0
+        return 1 if counts.failed else 0
 
     return run_check(args.name, args.engine)
 
