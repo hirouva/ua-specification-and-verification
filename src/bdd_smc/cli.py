@@ -66,15 +66,26 @@ def run_check(name: str, engine: str, *, state_limit: int = 4096) -> int:
             return 0
         if engine == "symbolic":
             verdict = symbolic_check(model).result
-            print(verdict)
             if verdict == "FAIL":
-                _print_trace(model)
+                trace = _trace_for_fail(model)
+                if trace is None:
+                    return 1
+                print(verdict)
+                print(_format_trace(trace))
+                return 0
+            print(verdict)
             return 0
         compared = cross_check(model, state_limit=state_limit)
+        if compared.symbolic.result == "FAIL":
+            trace = _trace_for_fail(model)
+            if trace is None:
+                return 1
+            print(compared.symbolic.result)
+            print(compared.report)
+            print(_format_trace(trace))
+            return 0
         print(compared.symbolic.result)
         print(compared.report)
-        if compared.symbolic.result == "FAIL":
-            _print_trace(model)
         return 0
     except CrossCheckError as exc:
         print(f"cross-check failed: {exc}", file=sys.stderr)
@@ -84,10 +95,11 @@ def run_check(name: str, engine: str, *, state_limit: int = 4096) -> int:
         return 1
 
 
-def _print_trace(model: Model) -> None:
+def _trace_for_fail(model: Model) -> tuple[tuple[int, ...], ...] | None:
     trace = shortest_counterexample(model)
-    if trace is not None:
-        print(_format_trace(trace))
+    if trace is None:
+        print("internal error: symbolic FAIL has no trace", file=sys.stderr)
+    return trace
 
 
 def _format_trace(trace: tuple[tuple[int, ...], ...]) -> str:
