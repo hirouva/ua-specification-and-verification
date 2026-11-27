@@ -12,13 +12,13 @@ from itertools import product
 
 import pytest
 
-from bdd_smc.expressions import And, Const, Not, Var, evaluate
+from bdd_smc.expressions import And, Const, Expr, Not, Var, evaluate
 from bdd_smc.fixtures import mutex_safe, mutex_unsafe, toggle_n
 from bdd_smc.model import GuardedCommand, Model
 from bdd_smc.symbolic import shortest_counterexample
 
 
-def _holds(model: Model, predicate, state: tuple[int, ...]) -> bool:
+def _holds(model: Model, predicate: Expr, state: tuple[int, ...]) -> bool:
     environment = dict(zip(model.variables, state, strict=True))
     return bool(evaluate(predicate, environment))
 

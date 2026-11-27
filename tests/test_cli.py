@@ -82,7 +82,7 @@ def test_symbolic_fail_prints_the_verdict_after_the_trace_is_built(monkeypatch, 
     seen: dict[str, str] = {}
 
     def wrapped(model):
-        seen["before"] = capsys.readouterr().out
+        seen["captured_stdout"] = capsys.readouterr().out
         return real_trace(model)
 
     monkeypatch.setattr(cli, "shortest_counterexample", wrapped)
@@ -90,7 +90,7 @@ def test_symbolic_fail_prints_the_verdict_after_the_trace_is_built(monkeypatch, 
     after = capsys.readouterr().out
 
     assert code == 0
-    assert seen["before"] == ""
+    assert seen["captured_stdout"] == ""
     assert after.index("FAIL") < after.index("->")
 
 
@@ -101,7 +101,7 @@ def test_both_fail_prints_the_verdict_after_the_trace_is_built(monkeypatch, caps
     seen: dict[str, str] = {}
 
     def wrapped(model):
-        seen["before"] = capsys.readouterr().out
+        seen["captured_stdout"] = capsys.readouterr().out
         return real_trace(model)
 
     monkeypatch.setattr(cli, "shortest_counterexample", wrapped)
@@ -110,7 +110,7 @@ def test_both_fail_prints_the_verdict_after_the_trace_is_built(monkeypatch, caps
     lines = after.splitlines()
 
     assert code == 0
-    assert seen["before"] == ""
+    assert seen["captured_stdout"] == ""
     assert lines[0] == "FAIL"
     assert "Engines agree: YES" in lines
     assert after.index("FAIL") < after.index("->")

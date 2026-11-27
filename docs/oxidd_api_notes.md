@@ -16,7 +16,6 @@ Smoke test rechecked the same pin on Python 3.11.7 (`3.11.7 (main, Dec 15 2023, 
 platform darwin -- Python 3.11.7, pytest-9.2.0, pluggy-1.7.0
 cachedir: .pytest_cache
 configfile: pyproject.toml
-The session header also named a local virtualenv interpreter and the project root. Those absolute paths are omitted.
 collecting ... collected 5 items
 
 tests/test_oxidd_smoke.py::test_constants_and_operators_match_known_boolean_results PASSED [ 20%]
