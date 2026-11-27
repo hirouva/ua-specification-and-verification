@@ -76,7 +76,96 @@ def toggle_n(n: int) -> Model:
     )
 
 
+_RAILROAD_VARIABLES = ("train_b0", "train_b1", "ctl_b0", "ctl_b1", "gate_up")
+
+# Project bit codes for the Figure 2.16 transcription. The textbook does not
+# draw these guarded commands or this five-bit encoding.
+_TRAIN_CODE = {"far": (0, 0), "near": (0, 1), "in": (1, 0)}
+_CONTROLLER_CODE = {0: (0, 0), 1: (0, 1), 2: (1, 0), 3: (1, 1)}
+
+# One row of RAILROAD_FIGURE_2_16_TRANSITIONS.md. The initial-state marker is
+# not a row.
+_TEXTBOOK_RAILROAD_ROWS: tuple[tuple[tuple[str, int, str], str, tuple[str, int, str]], ...] = (
+    (("far", 0, "up"), "approach", ("near", 1, "up")),
+    (("near", 1, "up"), "lower", ("near", 2, "down")),
+    (("near", 1, "up"), "enter", ("in", 1, "up")),
+    (("near", 2, "down"), "enter", ("in", 2, "down")),
+    (("in", 1, "up"), "lower", ("in", 2, "down")),
+    (("in", 1, "up"), "exit", ("far", 1, "up")),
+    (("in", 2, "down"), "exit", ("far", 3, "down")),
+    (("far", 1, "up"), "approach", ("near", 1, "up")),
+    (("far", 1, "up"), "lower", ("far", 2, "down")),
+    (("far", 2, "down"), "approach", ("near", 2, "down")),
+    (("far", 3, "down"), "raise", ("far", 0, "up")),
+    (("far", 3, "down"), "approach", ("near", 3, "down")),
+    (("near", 3, "down"), "enter", ("in", 3, "down")),
+    (("near", 3, "down"), "raise", ("near", 0, "up")),
+    (("in", 3, "down"), "exit", ("far", 3, "down")),
+    (("near", 0, "up"), "enter", ("in", 0, "up")),
+    (("in", 0, "up"), "exit", ("far", 0, "up")),
+)
+
+
+def _railroad_bits(state: tuple[str, int, str]) -> tuple[int, ...]:
+    train, controller, gate = state
+    train_bits = _TRAIN_CODE[train]
+    controller_bits = _CONTROLLER_CODE[controller]
+    gate_bit = 1 if gate == "up" else 0
+    return (*train_bits, *controller_bits, gate_bit)
+
+
+def _railroad_literal(name: str, bit: int) -> Expr:
+    variable = Var(name)
+    return variable if bit else Not(variable)
+
+
+def _railroad_guard(bits: tuple[int, ...]) -> Expr:
+    return _conjunction(
+        tuple(
+            _railroad_literal(name, bit)
+            for name, bit in zip(_RAILROAD_VARIABLES, bits, strict=True)
+        )
+    )
+
+
+def _railroad_updates(bits: tuple[int, ...]) -> dict[str, Expr]:
+    return {
+        name: Const(bool(bit)) for name, bit in zip(_RAILROAD_VARIABLES, bits, strict=True)
+    }
+
+
+def railroad_textbook() -> Model:
+    """Figure 2.16 as a project guarded-command encoding.
+
+    The 12 states and 17 actions are the repository transcription. The five
+    bits and these commands are a project representation of that transcription,
+    not syntax or a transition system drawn in the textbook. ``train`` code
+    ``11`` is unused. Bad is train in and gate up. The initial state is
+    ``(far, 0, up)``.
+    """
+    commands = []
+    for source, action, target in _TEXTBOOK_RAILROAD_ROWS:
+        train, controller, gate = source
+        commands.append(
+            GuardedCommand(
+                name=f"{action}_{train}_{controller}_{gate}",
+                guard=_railroad_guard(_railroad_bits(source)),
+                updates=_railroad_updates(_railroad_bits(target)),
+            )
+        )
+    return Model(
+        name="railroad-textbook",
+        variables=_RAILROAD_VARIABLES,
+        initial=_railroad_guard(_railroad_bits(("far", 0, "up"))),
+        bad=_conjunction(
+            (Var("train_b0"), Not(Var("train_b1")), Var("gate_up"))
+        ),
+        commands=tuple(commands),
+    )
+
+
 NAMED_MODELS = {
     "mutex-safe": mutex_safe,
     "mutex-unsafe": mutex_unsafe,
+    "railroad-textbook": railroad_textbook,
 }
