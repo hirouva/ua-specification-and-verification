@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import csv
 
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
 from matplotlib.lines import Line2D
 
 from bdd_smc.benchmark import MEASURED_RUNS
@@ -146,9 +147,13 @@ def _runtime_marks(rows: list[dict[str, str]]) -> dict[str, list[RuntimeMedianMa
     return marks
 
 
-def _annotate_runtime_conditions(axes, series, marks: list[RuntimeMedianMark]) -> None:
+def _annotate_runtime_conditions(
+    axes: Axes,
+    series: list[tuple[int, float]],
+    marks: list[RuntimeMedianMark],
+) -> None:
     """Name an incomplete size or unsuccessful warmup only when that condition holds."""
-    point = {n: seconds for n, seconds in series}
+    seconds_by_n = {n: seconds for n, seconds in series}
     for mark in marks:
         labels: list[str] = []
         if mark.incomplete:
@@ -157,7 +162,8 @@ def _annotate_runtime_conditions(axes, series, marks: list[RuntimeMedianMark]) -
             labels.append("unsuccessful warmup")
         if not labels:
             continue
-        axes.annotate(", ".join(labels), (mark.n, point.get(mark.n, 0.0)))
+        # 0.0 is only the vertical position when there is no completed median, not a measured time.
+        axes.annotate(", ".join(labels), (mark.n, seconds_by_n.get(mark.n, 0.0)))
 
 
 def _median_reachable_nodes(rows: list[dict[str, str]]) -> list[tuple[int, float]]:

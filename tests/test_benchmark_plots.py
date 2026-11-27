@@ -10,7 +10,7 @@ import csv
 from pathlib import Path
 
 from bdd_smc.benchmark import HEADER
-from bdd_smc.plots import RuntimeMedianMark, plot_toggle_csv
+from bdd_smc.plots import RuntimeMedianMark, TogglePlots, plot_toggle_csv
 
 
 def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -171,7 +171,7 @@ def test_runtime_points_report_sample_size_and_warmup_failure(tmp_path: Path) ->
     assert "incomplete" in annotations
 
 
-def _runtime_annotation_texts(plotted) -> list[str]:
+def _runtime_annotation_texts(plotted: TogglePlots) -> list[str]:
     axes = plotted.runtime_lines["explicit"].axes
     return [text.get_text() for text in axes.texts]
 
