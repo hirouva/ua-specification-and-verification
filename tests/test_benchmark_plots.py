@@ -65,6 +65,52 @@ def test_plot_toggle_csv_draws_median_series(tmp_path: Path) -> None:
     ]
 
 
+def test_median_plots_use_only_completed_rows_with_a_runtime(tmp_path: Path) -> None:
+    """PASS and FAIL with a runtime move the median. Skips, blanks, and errors do not."""
+    csv_path = tmp_path / "mixed.csv"
+    _write_csv(
+        csv_path,
+        [
+            _row("4", "explicit", "1", "16", "10", verdict="FAIL"),
+            _row("4", "explicit", "2", "16", "30", verdict="PASS"),
+            _row("4", "explicit", "3", "16", "0", verdict="SKIPPED_LIMIT", reason="limit"),
+            _row("4", "explicit", "4", "16", "", verdict="FAIL"),
+            _row("4", "explicit", "5", "16", "1", verdict="ERROR", reason="execution error"),
+            _row("4", "symbolic", "1", "16", "4", nodes="2", verdict="FAIL"),
+            _row("4", "symbolic", "2", "16", "8", nodes="6", verdict="PASS"),
+            _row(
+                "4",
+                "symbolic",
+                "3",
+                "16",
+                "1",
+                nodes="100",
+                verdict="SKIPPED_LIMIT",
+                reason="limit",
+            ),
+            _row("4", "symbolic", "4", "16", "", nodes="50", verdict="PASS"),
+            _row(
+                "4",
+                "symbolic",
+                "5",
+                "99",
+                "0.1",
+                nodes="1",
+                verdict="ERROR",
+                reason="execution error",
+            ),
+        ],
+    )
+
+    plotted = plot_toggle_csv(csv_path)
+
+    assert plotted.runtime_seconds == {
+        "explicit": [(4, 20.0)],
+        "symbolic": [(4, 6.0)],
+    }
+    assert plotted.reachable_nodes == [(16, 4.0)]
+
+
 def _row(
     n: str,
     engine: str,
@@ -73,18 +119,20 @@ def _row(
     runtime: str,
     *,
     nodes: str = "",
+    verdict: str = "FAIL",
+    reason: str = "",
 ) -> dict[str, str]:
     return {
         "model": "toggle",
         "n": n,
         "engine": engine,
         "run": run,
-        "verdict": "FAIL",
+        "verdict": verdict,
         "reachable_state_count": states,
         "runtime_seconds": runtime,
         "compile_seconds": "",
         "fixed_point_seconds": "",
         "reachable_bdd_node_count": nodes,
         "transition_bdd_node_count": "",
-        "reason": "",
+        "reason": reason,
     }

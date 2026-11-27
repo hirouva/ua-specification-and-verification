@@ -3,6 +3,8 @@
 Expected verdicts and state counts are specification literals for n=2.
 """
 
+import pytest
+
 from bdd_smc.explicit import check
 from bdd_smc.expressions import Expr, evaluate
 from bdd_smc.fixtures import toggle_n
@@ -22,6 +24,13 @@ def test_toggle_two_symbolic_search_fails_after_a_completed_fixed_point() -> Non
     assert result.result == "FAIL"
     assert result.reachable_state_count == 4
     assert result.iterations > 0
+
+
+def test_toggle_size_below_one_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="toggle size must be at least 1"):
+        toggle_n(0)
+    with pytest.raises(ValueError, match="toggle size must be at least 1"):
+        toggle_n(-3)
 
 
 def test_toggle_shape_is_visible_without_a_search() -> None:
