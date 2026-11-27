@@ -12,6 +12,7 @@ from bdd_smc.cross_check import CrossCheckError, cross_check
 from bdd_smc.explicit import check as explicit_check
 from bdd_smc.fixtures import NAMED_MODELS
 from bdd_smc.symbolic import check as symbolic_check
+from bdd_smc.symbolic import shortest_counterexample
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,22 +48,32 @@ def main(argv: list[str] | None = None) -> int:
         plot_toggle_csv(out)
         return 0
 
-    factory = NAMED_MODELS.get(args.name)
+    return run_check(args.name, args.engine)
+
+
+def run_check(name: str, engine: str, *, state_limit: int = 4096) -> int:
+    """Run one named model. ``state_limit`` is the explicit search cap."""
+    factory = NAMED_MODELS.get(name)
     if factory is None:
-        print(f"unknown model: {args.name}", file=sys.stderr)
+        print(f"unknown model: {name}", file=sys.stderr)
         return 1
 
     model = factory()
     try:
-        if args.engine == "explicit":
-            print(explicit_check(model).result)
+        if engine == "explicit":
+            print(explicit_check(model, state_limit=state_limit).result)
             return 0
-        if args.engine == "symbolic":
-            print(symbolic_check(model).result)
+        if engine == "symbolic":
+            verdict = symbolic_check(model).result
+            print(verdict)
+            if verdict == "FAIL":
+                _print_trace(model)
             return 0
-        compared = cross_check(model)
+        compared = cross_check(model, state_limit=state_limit)
         print(compared.symbolic.result)
         print(compared.report)
+        if compared.symbolic.result == "FAIL":
+            _print_trace(model)
         return 0
     except CrossCheckError as exc:
         print(f"cross-check failed: {exc}", file=sys.stderr)
@@ -70,6 +81,18 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         print(f"check failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
+
+
+def _print_trace(model) -> None:
+    trace = shortest_counterexample(model)
+    if trace is not None:
+        print(_format_trace(trace))
+
+
+def _format_trace(trace: tuple[tuple[int, ...], ...]) -> str:
+    return " -> ".join(
+        "(" + ", ".join(str(bit) for bit in state) + ")" for state in trace
+    )
 
 
 if __name__ == "__main__":
