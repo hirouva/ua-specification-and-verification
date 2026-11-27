@@ -43,13 +43,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "benchmark":
-        sizes = [int(part) for part in args.sizes.split(",")]
-        out = Path(args.out)
-        run_toggle(sizes, out)
-        plot_toggle_csv(out)
+        try:
+            sizes = _parse_sizes(args.sizes)
+            out = Path(args.out)
+            run_toggle(sizes, out)
+            plot_toggle_csv(out)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
         return 0
 
     return run_check(args.name, args.engine)
+
+
+def _parse_sizes(text: str) -> list[int]:
+    sizes: list[int] = []
+    for part in text.split(","):
+        try:
+            sizes.append(int(part))
+        except ValueError:
+            raise ValueError(f"size must be an integer, got {part!r}") from None
+    return sizes
 
 
 def run_check(name: str, engine: str, *, state_limit: int = 4096) -> int:
@@ -66,15 +80,26 @@ def run_check(name: str, engine: str, *, state_limit: int = 4096) -> int:
             return 0
         if engine == "symbolic":
             verdict = symbolic_check(model).result
-            print(verdict)
             if verdict == "FAIL":
-                _print_trace(model)
+                trace = _trace_for_fail(model)
+                if trace is None:
+                    return 1
+                print(verdict)
+                print(_format_trace(trace))
+                return 0
+            print(verdict)
             return 0
         compared = cross_check(model, state_limit=state_limit)
+        if compared.symbolic.result == "FAIL":
+            trace = _trace_for_fail(model)
+            if trace is None:
+                return 1
+            print(compared.symbolic.result)
+            print(compared.report)
+            print(_format_trace(trace))
+            return 0
         print(compared.symbolic.result)
         print(compared.report)
-        if compared.symbolic.result == "FAIL":
-            _print_trace(model)
         return 0
     except CrossCheckError as exc:
         print(f"cross-check failed: {exc}", file=sys.stderr)
@@ -84,10 +109,11 @@ def run_check(name: str, engine: str, *, state_limit: int = 4096) -> int:
         return 1
 
 
-def _print_trace(model: Model) -> None:
+def _trace_for_fail(model: Model) -> tuple[tuple[int, ...], ...] | None:
     trace = shortest_counterexample(model)
-    if trace is not None:
-        print(_format_trace(trace))
+    if trace is None:
+        print("internal error: symbolic FAIL has no trace", file=sys.stderr)
+    return trace
 
 
 def _format_trace(trace: tuple[tuple[int, ...], ...]) -> str:

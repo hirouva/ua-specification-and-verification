@@ -14,7 +14,7 @@ The files beside this note come from one run of:
 
 `fixed_point_seconds` is the symbolic clock for the least-fixed-point iteration through the safety verdict. Image computation and the final `Bad` test sit in this interval. It is the wall-clock time of that iteration, separate from the node count of the diagram that the iteration finishes with.
 
-`runtime_seconds` is an independent wall-clock interval. For the symbolic engine it runs from the start of compilation through the verdict. It is its own measurement. For the explicit engine, `runtime_seconds` is the breadth-first search only. The explicit rows leave `compile_seconds` and `fixed_point_seconds` empty.
+`runtime_seconds` is an independent wall-clock interval. For the symbolic engine it runs from the start of compilation and stops at the verdict, before `sat_count` and the node-count queries. It is its own measurement. `fixed_point_seconds` still runs through the verdict. This CSV was measured after that correction. For the explicit engine, `runtime_seconds` is the breadth-first search only. The explicit rows leave `compile_seconds` and `fixed_point_seconds` empty.
 
 The runtime plot compares those documented totals for the two engines. The explicit total is BFS only. The symbolic total includes compilation of the initial condition, `Bad`, and the transition relation, then the fixed point.
 
@@ -26,17 +26,17 @@ Median `runtime_seconds` against `n`:
 
 | n | explicit | symbolic |
 | --- | --- | --- |
-| 4 | 7.262500002980232e-05 | 0.0019395829876884818 |
-| 6 | 0.0004482079530134797 | 0.0007072500884532928 |
-| 8 | 0.002118875039741397 | 0.0007482920773327351 |
-| 10 | 0.012086583068594337 | 0.0008027500007301569 |
-| 12 | 0.06286299997009337 | 0.0008917079539969563 |
+| 4 | 7.112498860806227e-05 | 0.0009622089564800262 |
+| 6 | 0.0004491249565035105 | 0.000822792062535882 |
+| 8 | 0.002006166963838041 | 0.000765166012570262 |
+| 10 | 0.01184170797932893 | 0.0008587089832872152 |
+| 12 | 0.06123912497423589 | 0.0010062080109491944 |
 
 At `n` = 4 and `n` = 6 the explicit median is the smaller of the two totals. At `n` = 8, 10, and 12 the symbolic median is the smaller of the two totals. The runtime figure is `experiments/results/toggle_runtime.png`, drawn by matplotlib from the CSV.
 
 ## Reachable BDD size, transition cost, and fixed-point time
 
-The finished reachable set of `toggle_n` is the constant true function over the current-state variables. Every symbolic row records `reachable_bdd_node_count` 1, so the median reachable node count is 1 at each reachable state count 16, 64, 256, 1024, and 4096. That series is `experiments/results/toggle_reachable_nodes.png`. The node count stays flat while `2^n` grows from 16 to 4096. A flat node count of the finished set is compression of the answer. The iteration can still be the expensive part of the check: the transition relation has to be applied until the fixed point, and `fixed_point_seconds` is that wall time. For `n` = 12 the three recorded fixed-point times are 0.00012012501247227192, 0.00010116701014339924, and 0.00011516595259308815, while the reachable diagram stays at 1 node. The transition diagram is larger and grows with `n` (21 nodes at `n` = 4, 69 nodes at `n` = 12). Its construction is inside `compile_seconds`; using it belongs to the fixed point.
+The finished reachable set of `toggle_n` is the constant true function over the current-state variables. Every symbolic row records `reachable_bdd_node_count` 1, so the median reachable node count is 1 at each reachable state count 16, 64, 256, 1024, and 4096. That series is `experiments/results/toggle_reachable_nodes.png`. The node count stays flat while `2^n` grows from 16 to 4096. A flat node count of the finished set is compression of the answer. The iteration can still be the expensive part of the check: the transition relation has to be applied until the fixed point, and `fixed_point_seconds` is that wall time. For `n` = 12 the three recorded fixed-point times are 0.00012274994514882565, 0.00010666600428521633, and 0.0001142079709097743, while the reachable diagram stays at 1 node. The transition diagram is larger and grows with `n` (21 nodes at `n` = 4, 69 nodes at `n` = 12). Its construction is inside `compile_seconds`; using it belongs to the fixed point.
 
 ## Scope of the comparison
 

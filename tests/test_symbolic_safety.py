@@ -4,7 +4,10 @@ Expected verdicts and state counts are specification literals. The tests call
 the public checker with a model and read the structured result.
 """
 
+import time
 from itertools import product
+
+import oxidd.bdd
 
 from bdd_smc.expressions import And, Const, Not, Var
 from bdd_smc.fixtures import mutex_safe, mutex_unsafe
@@ -89,6 +92,25 @@ def test_verdict_follows_the_model_rather_than_its_name() -> None:
 
     assert result.model_name == "mutex-safe"
     assert result.result == "FAIL"
+
+
+def test_runtime_seconds_excludes_work_after_the_verdict(monkeypatch) -> None:
+    delay = 0.2
+    original = oxidd.bdd.BDDFunction.sat_count
+
+    def slow_sat_count(self, variables):
+        time.sleep(delay)
+        return original(self, variables)
+
+    monkeypatch.setattr(oxidd.bdd.BDDFunction, "sat_count", slow_sat_count)
+    started = time.perf_counter()
+    result = check(mutex_safe())
+    elapsed = time.perf_counter() - started
+
+    assert elapsed >= delay
+    assert result.runtime_seconds < delay
+    assert result.fixed_point_seconds < delay
+    assert result.reachable_state_count == 3
 
 
 def test_result_records_timings_node_count_and_backend() -> None:

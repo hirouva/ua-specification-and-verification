@@ -109,6 +109,7 @@ def check(model: Model) -> SymbolicResult:
         iterations += 1
     result = "FAIL" if (reachable & compiled.bad).satisfiable() else "PASS"
     fixed_point_seconds = time.perf_counter() - fixed_started
+    runtime_seconds = time.perf_counter() - started
     width = len(model.variables)
     # sat_count's domain is every declared variable. Next-state variables are
     # unconstrained in the reachable set, so divide them out.
@@ -120,7 +121,7 @@ def check(model: Model) -> SymbolicResult:
         iterations=iterations,
         compile_seconds=compile_seconds,
         fixed_point_seconds=fixed_point_seconds,
-        runtime_seconds=time.perf_counter() - started,
+        runtime_seconds=runtime_seconds,
         reachable_bdd_node_count=reachable.node_count(),
         transition_bdd_node_count=compiled.transition.node_count(),
         reachable_state_count=reachable_state_count,

@@ -75,6 +75,47 @@ def _printed_trace(stdout: str) -> tuple[tuple[int, ...], ...]:
     return tuple(states)
 
 
+def test_symbolic_fail_prints_the_verdict_after_the_trace_is_built(monkeypatch, capsys) -> None:
+    import bdd_smc.cli as cli
+    from bdd_smc.symbolic import shortest_counterexample as real_trace
+
+    seen: dict[str, str] = {}
+
+    def wrapped(model):
+        seen["captured_stdout"] = capsys.readouterr().out
+        return real_trace(model)
+
+    monkeypatch.setattr(cli, "shortest_counterexample", wrapped)
+    code = cli.run_check("mutex-unsafe", "symbolic")
+    after = capsys.readouterr().out
+
+    assert code == 0
+    assert seen["captured_stdout"] == ""
+    assert after.index("FAIL") < after.index("->")
+
+
+def test_both_fail_prints_the_verdict_after_the_trace_is_built(monkeypatch, capsys) -> None:
+    import bdd_smc.cli as cli
+    from bdd_smc.symbolic import shortest_counterexample as real_trace
+
+    seen: dict[str, str] = {}
+
+    def wrapped(model):
+        seen["captured_stdout"] = capsys.readouterr().out
+        return real_trace(model)
+
+    monkeypatch.setattr(cli, "shortest_counterexample", wrapped)
+    code = cli.run_check("mutex-unsafe", "both")
+    after = capsys.readouterr().out
+    lines = after.splitlines()
+
+    assert code == 0
+    assert seen["captured_stdout"] == ""
+    assert lines[0] == "FAIL"
+    assert "Engines agree: YES" in lines
+    assert after.index("FAIL") < after.index("->")
+
+
 def test_symbolic_fail_prints_a_shortest_trace() -> None:
     from bdd_smc.fixtures import mutex_unsafe
 
@@ -131,6 +172,32 @@ def test_missing_engine_invalid_engine_and_unknown_model_exit_nonzero() -> None:
     assert "engine" in missing.stderr.lower()
     assert "bdd" in invalid.stderr
     assert "unknown model: not-a-model" in unknown.stderr
+
+
+def test_symbolic_fail_without_a_trace_is_an_internal_error(monkeypatch, capsys) -> None:
+    import bdd_smc.cli as cli
+
+    monkeypatch.setattr(cli, "shortest_counterexample", lambda _model: None)
+    code = cli.main(["check", "mutex-unsafe", "--engine", "symbolic"])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert captured.err.strip() == "internal error: symbolic FAIL has no trace"
+    assert "FAIL" not in captured.out
+    assert captured.out == ""
+
+
+def test_both_fail_without_a_trace_is_an_internal_error(monkeypatch, capsys) -> None:
+    import bdd_smc.cli as cli
+
+    monkeypatch.setattr(cli, "shortest_counterexample", lambda _model: None)
+    code = cli.main(["check", "mutex-unsafe", "--engine", "both"])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert captured.err.strip() == "internal error: symbolic FAIL has no trace"
+    assert "FAIL" not in captured.out
+    assert captured.out == ""
 
 
 def test_backend_failure_exits_nonzero_with_diagnostic(monkeypatch, capsys) -> None:
@@ -208,6 +275,30 @@ def test_both_skipped_limit_on_pass_prints_no_trace(capsys) -> None:
 
     assert code == 0
     assert captured.out == "PASS\nCross-check: SKIPPED (explicit state limit exceeded)\n"
+
+
+def test_benchmark_rejects_a_size_below_one(tmp_path, capsys) -> None:
+    import bdd_smc.cli as cli
+
+    code = cli.main(["benchmark", "toggle", "--sizes", "0,-1", "--out", str(tmp_path / "toggle.csv")])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert "Traceback" not in captured.err
+    assert "toggle size must be at least 1" in captured.err
+    assert not (tmp_path / "toggle.csv").exists()
+
+
+def test_benchmark_rejects_a_non_integer_size(tmp_path, capsys) -> None:
+    import bdd_smc.cli as cli
+
+    code = cli.main(["benchmark", "toggle", "--sizes", "4,nope", "--out", str(tmp_path / "toggle.csv")])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert "Traceback" not in captured.err
+    assert "nope" in captured.err
+    assert not (tmp_path / "toggle.csv").exists()
 
 
 def test_benchmark_command_does_not_generate_a_counterexample(monkeypatch, tmp_path) -> None:

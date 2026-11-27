@@ -13,9 +13,8 @@ Smoke test rechecked the same pin on Python 3.11.7 (`3.11.7 (main, Dec 15 2023, 
 ```text
 .venv/bin/python -m pytest -v tests/test_oxidd_smoke.py
 ============================= test session starts ==============================
-platform darwin -- Python 3.11.7, pytest-9.2.0, pluggy-1.7.0 -- /Users/hirotoshiubata/workspace/ua-specification-and-verification/.venv/bin/python
+platform darwin -- Python 3.11.7, pytest-9.2.0, pluggy-1.7.0
 cachedir: .pytest_cache
-rootdir: /Users/hirotoshiubata/workspace/ua-specification-and-verification
 configfile: pyproject.toml
 collecting ... collected 5 items
 
