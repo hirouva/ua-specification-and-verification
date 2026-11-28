@@ -1,0 +1,153 @@
+[
+  {
+    "model": "mutex-unsafe",
+    "milestone": "M1-M3",
+    "length": 2,
+    "trace": [
+      {
+        "p": 0,
+        "q": 0
+      },
+      {
+        "p": 1,
+        "q": 0
+      },
+      {
+        "p": 1,
+        "q": 1
+      }
+    ]
+  },
+  {
+    "model": "traffic-dark",
+    "milestone": "M7",
+    "length": 1,
+    "trace": [
+      {
+        "red": 0,
+        "yellow": 0,
+        "green": 1
+      },
+      {
+        "red": 0,
+        "yellow": 0,
+        "green": 0
+      }
+    ]
+  },
+  {
+    "model": "traffic-overlap",
+    "milestone": "M7",
+    "length": 1,
+    "trace": [
+      {
+        "red": 0,
+        "yellow": 0,
+        "green": 1
+      },
+      {
+        "red": 1,
+        "yellow": 1,
+        "green": 0
+      }
+    ]
+  },
+  {
+    "model": "railroad-textbook",
+    "milestone": "M7",
+    "length": 2,
+    "trace": [
+      {
+        "train_b0": 0,
+        "train_b1": 0,
+        "ctl_b0": 0,
+        "ctl_b1": 0,
+        "gate_up": 1
+      },
+      {
+        "train_b0": 0,
+        "train_b1": 1,
+        "ctl_b0": 0,
+        "ctl_b1": 1,
+        "gate_up": 1
+      },
+      {
+        "train_b0": 1,
+        "train_b1": 0,
+        "ctl_b0": 0,
+        "ctl_b1": 1,
+        "gate_up": 1
+      }
+    ]
+  },
+  {
+    "model": "traffic-history-unsafe",
+    "milestone": "M8",
+    "length": 1,
+    "trace": [
+      {
+        "red": 0,
+        "yellow": 0,
+        "green": 1,
+        "traffic_b0": 0,
+        "traffic_b1": 0
+      },
+      {
+        "red": 1,
+        "yellow": 0,
+        "green": 0,
+        "traffic_b0": 0,
+        "traffic_b1": 1
+      }
+    ],
+    "plant_trace": [
+      {
+        "red": 0,
+        "yellow": 0,
+        "green": 1
+      },
+      {
+        "red": 1,
+        "yellow": 0,
+        "green": 0
+      }
+    ],
+    "monitor_trace": [
+      "NO_PREVIOUS_YELLOW",
+      "BAD"
+    ]
+  },
+  {
+    "model": "auth-history-unsafe",
+    "milestone": "M8",
+    "length": 1,
+    "trace": [
+      {
+        "pin_ok": 0,
+        "withdraw": 0,
+        "pin_b0": 0,
+        "pin_b1": 0
+      },
+      {
+        "pin_ok": 0,
+        "withdraw": 1,
+        "pin_b0": 0,
+        "pin_b1": 1
+      }
+    ],
+    "plant_trace": [
+      {
+        "pin_ok": 0,
+        "withdraw": 0
+      },
+      {
+        "pin_ok": 0,
+        "withdraw": 1
+      }
+    ],
+    "monitor_trace": [
+      "NOT_AUTHENTICATED",
+      "BAD"
+    ]
+  }
+]

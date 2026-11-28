@@ -14,6 +14,7 @@ from bdd_smc.fixtures import NAMED_MODELS
 from bdd_smc.model import Model
 from bdd_smc.symbolic import check as symbolic_check
 from bdd_smc.symbolic import shortest_counterexample
+from bdd_smc.verification_export import export_safety_results
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +26,11 @@ def main(argv: list[str] | None = None) -> int:
     check = subparsers.add_parser("check")
     check.add_argument("name")
     check.add_argument("--engine", required=True, choices=("explicit", "symbolic", "both"))
+
+    export = subparsers.add_parser("export-safety")
+    export.add_argument("--csv", required=True)
+    export.add_argument("--json", required=True)
+    export.add_argument("--markdown", default="docs/verification_results.md")
 
     benchmark = subparsers.add_parser("benchmark")
     benchmark_commands = benchmark.add_subparsers(dest="benchmark_target", required=True)
@@ -64,6 +70,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"plot failed: {type(exc).__name__}: {exc}", file=sys.stderr)
             return 1
         return 1 if counts.execution_errors else 0
+
+    if args.command == "export-safety":
+        return export_safety_results(
+            Path(args.csv),
+            Path(args.json),
+            Path(args.markdown),
+        )
 
     return run_check(args.name, args.engine)
 
