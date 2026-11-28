@@ -173,6 +173,48 @@ def test_checker_error_continues_and_records_the_reason(tmp_path: Path) -> None:
     assert json.loads(json_path.read_text()) == []
 
 
+def test_unexpected_cross_check_exception_is_recorded_and_later_models_continue(
+    tmp_path: Path,
+) -> None:
+    csv_path = tmp_path / "safety.csv"
+    json_path = tmp_path / "counterexamples.json"
+    markdown_path = tmp_path / "verification_results.md"
+    seen: list[str] = []
+
+    def cross_check(model: Model, _explicit: Verdict, _symbolic: object, **_kwargs: object) -> object:
+        seen.append(model.name)
+        if model.name == "mutex-safe":
+            raise RuntimeError("cross-check exploded")
+        return object()
+
+    status = export_safety_results(
+        csv_path,
+        json_path,
+        markdown_path,
+        catalog=_two_mutex(),
+        explicit_check=lambda model, **_kwargs: _pass_verdict(),
+        symbolic_check=_pass_symbolic,
+        shortest_counterexample=_no_trace,
+        cross_check=cross_check,
+    )
+
+    assert status == 1
+    assert seen == ["mutex-safe", "mutex-unsafe"]
+    rows = _rows(csv_path)
+    assert rows[0]["model"] == "mutex-safe"
+    assert rows[0]["cross_check_status"] == "ERROR"
+    assert rows[0]["reason"] == "cross-check: RuntimeError: cross-check exploded"
+    assert rows[1]["model"] == "mutex-unsafe"
+    assert rows[1]["cross_check_status"] == "AGREE"
+    assert rows[1]["reason"] == ""
+    assert json.loads(json_path.read_text()) == []
+    assert markdown_path.is_file()
+    report = markdown_path.read_text()
+    assert "mutex-safe" in report
+    assert "ERROR" in report
+    assert "cross-check: RuntimeError: cross-check exploded" in report
+
+
 def test_disagreement_is_recorded_and_is_not_a_safety_fail(tmp_path: Path) -> None:
     csv_path = tmp_path / "safety.csv"
     json_path = tmp_path / "counterexamples.json"

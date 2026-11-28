@@ -4,7 +4,7 @@
 **Reference:** Christel Baier and Joost-Pieter Katoen, *Principles of Model Checking*, MIT Press, 2008.  
 **Status:** Source-checked notes for the coding agent; **not** an implementation specification.  
 **Repository destination:** `reference/TEXTBOOK_REFERENCES_M7_M8.md`.  
-**Related files:** `SPEC.md`, `reference/BDD_THEORY_NOTES.md`. The milestone specifications are closed issues: [Milestone 7](https://github.com/hirouva/ua-specification-and-verification/issues/69) and [Milestone 8](https://github.com/hirouva/ua-specification-and-verification/issues/70).
+**Related files:** [`../SPEC.md`](../SPEC.md), [`BDD_THEORY_NOTES.md`](BDD_THEORY_NOTES.md). The milestone specifications are [`../M7_SPEC.md`](../M7_SPEC.md) and [`../M8_SPEC.md`](../M8_SPEC.md). Historical issues: [Milestone 7](https://github.com/hirouva/ua-specification-and-verification/issues/69) and [Milestone 8](https://github.com/hirouva/ua-specification-and-verification/issues/70).
 
 ## How to use this file
 

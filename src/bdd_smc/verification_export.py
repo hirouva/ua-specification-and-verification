@@ -249,6 +249,9 @@ def _check_entry(
             except CrossCheckError as exc:
                 reasons.append(str(exc))
                 row["cross_check_status"] = "DISAGREE"
+            except Exception as exc:
+                reasons.append(f"cross-check: {type(exc).__name__}: {exc}")
+                row["cross_check_status"] = "ERROR"
             else:
                 if explicit_result.result == symbolic_result.result and explicit_result.result in {
                     "PASS",
