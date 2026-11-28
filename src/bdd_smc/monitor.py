@@ -14,6 +14,11 @@ class MonitorError(ValueError):
     """The finite monitor definition is malformed."""
 
 
+TransitionKey = tuple[str, tuple[int, ...]]
+TransitionTable = Mapping[TransitionKey, str]
+TransitionInput = TransitionTable | Iterable[tuple[TransitionKey, str]]
+
+
 def monitor_bit_count(state_count: int) -> int:
     if state_count <= 1:
         return 1
@@ -26,15 +31,23 @@ def _bit_vectors(width: int) -> tuple[tuple[int, ...], ...]:
     return tuple(product((0, 1), repeat=width))
 
 
+def _transition_pairs(
+    transitions: TransitionInput,
+) -> Iterable[tuple[TransitionKey, str]]:
+    if isinstance(transitions, Mapping):
+        return transitions.items()
+    return transitions
+
+
 def _validate(
     name: str,
     states: tuple[str, ...],
     initial_state: str,
     observations: tuple[tuple[str, Expr], ...],
-    transitions: Iterable[tuple[tuple[str, tuple[int, ...]], str]],
+    transitions: TransitionInput,
     bad_states: frozenset[str],
     plant_variables: tuple[str, ...],
-) -> Mapping[tuple[str, tuple[int, ...]], str]:
+) -> TransitionTable:
     if len(states) == 0:
         raise MonitorError("a monitor needs at least one state")
     seen_states: set[str] = set()
@@ -76,7 +89,7 @@ def _validate(
 
     width = len(observations)
     table: dict[tuple[str, tuple[int, ...]], str] = {}
-    for item in transitions:
+    for item in _transition_pairs(transitions):
         if not isinstance(item, tuple) or len(item) != 2:
             raise MonitorError("a transition must map one observation key to one next state")
         key, destination = item
@@ -114,7 +127,7 @@ class FiniteMonitor:
     states: tuple[str, ...]
     initial_state: str
     observations: tuple[tuple[str, Expr], ...]
-    transitions: Mapping[tuple[str, tuple[int, ...]], str]
+    transitions: TransitionTable
     bad_states: frozenset[str]
 
     def __init__(
@@ -123,7 +136,7 @@ class FiniteMonitor:
         states: tuple[str, ...],
         initial_state: str,
         observations: tuple[tuple[str, Expr], ...],
-        transitions: Iterable[tuple[tuple[str, tuple[int, ...]], str]],
+        transitions: TransitionInput,
         bad_states: frozenset[str],
         plant_variables: tuple[str, ...],
     ) -> None:
