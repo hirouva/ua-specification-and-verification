@@ -157,7 +157,7 @@ The project virtualenv (`.venv`, Python 3.11.7) ran the suite.
 .venv/bin/python -m pytest -q
 ```
 
-Observed result: `172 passed in 20.35s`.
+Observed result: `175 passed in 21.02s`.
 
 ## References
 
