@@ -136,11 +136,12 @@ def build_monitored_product(plant: Model, monitor: FiniteMonitor) -> ProductResu
         stutter_guard = Const(True)
 
     commands: list[GuardedCommand] = []
-    sources: list[tuple[str, Expr, dict[str, Expr]]] = [
-        (command.name, command.guard, dict(command.updates)) for command in plant.commands
+    sources: list[tuple[int, Expr, dict[str, Expr]]] = [
+        (index, command.guard, dict(command.updates))
+        for index, command in enumerate(plant.commands)
     ]
-    sources.append(("stutter", stutter_guard, {}))
-    for source_name, guard, updates in sources:
+    sources.append((len(plant.commands), stutter_guard, {}))
+    for source_index, guard, updates in sources:
         replacement = _target_replacement(plant, updates)
         for state_index, state in enumerate(monitor.states):
             for vector in vectors:
@@ -149,7 +150,7 @@ def build_monitored_product(plant: Model, monitor: FiniteMonitor) -> ProductResu
                 vector_text = "".join(str(bit) for bit in vector) or "e"
                 commands.append(
                     GuardedCommand(
-                        name=f"{source_name}__q{state_index}__{vector_text}",
+                        name=f"c{source_index}__q{state_index}__{vector_text}",
                         guard=And(
                             And(guard, _bits_equal(monitor_variables, codes[state])),
                             _observation_match(monitor, vector, replacement),
