@@ -1,6 +1,6 @@
 # M8 Specification — History-Dependent Regular Safety with Finite Monitors and BDDs
 
-**Status:** Draft for `/grill-me` review and subsequent `/to-spec` implementation issue  
+**Status:** Implemented and merged  
 **Repository destination:** `M8_SPEC.md`  
 **Depends on:** M7 complete, tested, merged  
 **Project:** BDD-Based Symbolic Model Checking for Safety Properties  
@@ -366,20 +366,20 @@ For small models, the oracle should:
 
 **Mandatory edge cases:**
 
-- [ ] Compliant traffic cycle and shortcut violation.
-- [ ] Initially red violation (first observation consumed exactly once).
-- [ ] Empty initial-state set.
-- [ ] Multiple plant initial states, only one violating.
-- [ ] Nondeterministic plant successors, including one bad branch.
-- [ ] Plant command with **simultaneous swap** update: verifies correct target-observation substitution.
-- [ ] Plant command with partial updates (frame conditions).
-- [ ] Plant with **no enabled command**: original implicit stutter is monitored correctly.
-- [ ] Violation in the original plant's `bad` even if the monitor never enters `BAD`.
-- [ ] Unused monitor bit code is unreachable (e.g. three states encoded in two bits).
-- [ ] One monitor with a different number of states than the other.
-- [ ] A run longer than the number of monitor states: test using a repeated plant cycle or explicit observation stepping, **without storing whole trace in the monitor state**.
-- [ ] An event arbitrarily many steps in the past still influences the `seen PIN` monitor state.
-- [ ] Malformed/incomplete monitor descriptions are rejected.
+- [x] Compliant traffic cycle and shortcut violation.
+- [x] Initially red violation (first observation consumed exactly once).
+- [x] Empty initial-state set.
+- [x] Multiple plant initial states, only one violating.
+- [x] Nondeterministic plant successors, including one bad branch.
+- [x] Plant command with **simultaneous swap** update: verifies correct target-observation substitution.
+- [x] Plant command with partial updates (frame conditions).
+- [x] Plant with **no enabled command**: original implicit stutter is monitored correctly.
+- [x] Violation in the original plant's `bad` even if the monitor never enters `BAD`.
+- [x] Unused monitor bit code is unreachable (e.g. three states encoded in two bits).
+- [x] One monitor with a different number of states than the other.
+- [x] A run longer than the number of monitor states: test using a repeated plant cycle or explicit observation stepping, **without storing whole trace in the monitor state**.
+- [x] An event arbitrarily many steps in the past still influences the `seen PIN` monitor state.
+- [x] Malformed/incomplete monitor descriptions are rejected.
 
 For each violating scenario:
 
@@ -489,18 +489,18 @@ The existing checker core and OxiDD calls should be reused without modifications
 
 ### Definition of done
 
-- [ ] Reusable deterministic monitor, finite per-instance state set.
-- [ ] Properly encoded, validated monitor states and transition table.
-- [ ] Generic monitor × plant product preserving *all* plant behavior.
-- [ ] Correct initial-state and target-observation synchronization.
-- [ ] Explicit semantic oracle and BDD/explicit agreement on small models.
-- [ ] Traffic history property tested (including initial red and shortcut).
-- [ ] Independent 'ever seen PIN' history property tested.
-- [ ] Invalid-monitor and stutter/simultaneous-update edge cases tested.
-- [ ] Counterexamples legal, projected, and shortest; none for PASS.
-- [ ] Model Checker core generic and unchanged.
-- [ ] Source citations, limitations, README, demo, notebook updated.
-- [ ] M1–M7 regressions plus new M8 tests pass; merge completed.
+- [x] Reusable deterministic monitor, finite per-instance state set.
+- [x] Properly encoded, validated monitor states and transition table.
+- [x] Generic monitor × plant product preserving *all* plant behavior.
+- [x] Correct initial-state and target-observation synchronization.
+- [x] Explicit semantic oracle and BDD/explicit agreement on small models.
+- [x] Traffic history property tested (including initial red and shortcut).
+- [x] Independent 'ever seen PIN' history property tested.
+- [x] Invalid-monitor and stutter/simultaneous-update edge cases tested.
+- [x] Counterexamples legal, projected, and shortest; none for PASS.
+- [x] Model Checker core generic and unchanged.
+- [x] Source citations, limitations, README, demo, notebook updated.
+- [x] M1–M7 regressions plus new M8 tests pass; merge completed.
 
 ## 11. Agent workflow and review policy
 
