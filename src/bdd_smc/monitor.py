@@ -14,6 +14,11 @@ class MonitorError(ValueError):
     """The finite monitor definition is malformed."""
 
 
+TransitionKey = tuple[str, tuple[int, ...]]
+TransitionTable = Mapping[TransitionKey, str]
+TransitionInput = TransitionTable | Iterable[tuple[TransitionKey, str]]
+
+
 def monitor_bit_count(state_count: int) -> int:
     if state_count <= 1:
         return 1
@@ -27,9 +32,8 @@ def _bit_vectors(width: int) -> tuple[tuple[int, ...], ...]:
 
 
 def _transition_pairs(
-    transitions: Mapping[tuple[str, tuple[int, ...]], str]
-    | Iterable[tuple[tuple[str, tuple[int, ...]], str]],
-) -> Iterable[tuple[tuple[str, tuple[int, ...]], str]]:
+    transitions: TransitionInput,
+) -> Iterable[tuple[TransitionKey, str]]:
     if isinstance(transitions, Mapping):
         return transitions.items()
     return transitions
@@ -40,11 +44,10 @@ def _validate(
     states: tuple[str, ...],
     initial_state: str,
     observations: tuple[tuple[str, Expr], ...],
-    transitions: Mapping[tuple[str, tuple[int, ...]], str]
-    | Iterable[tuple[tuple[str, tuple[int, ...]], str]],
+    transitions: TransitionInput,
     bad_states: frozenset[str],
     plant_variables: tuple[str, ...],
-) -> Mapping[tuple[str, tuple[int, ...]], str]:
+) -> TransitionTable:
     if len(states) == 0:
         raise MonitorError("a monitor needs at least one state")
     seen_states: set[str] = set()
@@ -124,7 +127,7 @@ class FiniteMonitor:
     states: tuple[str, ...]
     initial_state: str
     observations: tuple[tuple[str, Expr], ...]
-    transitions: Mapping[tuple[str, tuple[int, ...]], str]
+    transitions: TransitionTable
     bad_states: frozenset[str]
 
     def __init__(
@@ -133,8 +136,7 @@ class FiniteMonitor:
         states: tuple[str, ...],
         initial_state: str,
         observations: tuple[tuple[str, Expr], ...],
-        transitions: Mapping[tuple[str, tuple[int, ...]], str]
-        | Iterable[tuple[tuple[str, tuple[int, ...]], str]],
+        transitions: TransitionInput,
         bad_states: frozenset[str],
         plant_variables: tuple[str, ...],
     ) -> None:
