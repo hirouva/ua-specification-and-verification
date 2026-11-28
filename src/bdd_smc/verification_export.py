@@ -21,10 +21,14 @@ from bdd_smc.cross_check import CrossCheckError, compare
 from bdd_smc.explicit import check as explicit_check
 from bdd_smc.expressions import evaluate
 from bdd_smc.fixtures import (
+    auth_history_safe_product,
+    auth_history_unsafe_product,
     mutex_safe,
     mutex_unsafe,
     railroad_corrected,
     railroad_textbook,
+    traffic_history_safe_product,
+    traffic_history_unsafe_product,
 )
 from bdd_smc.model import Model
 from bdd_smc.monitor_fixtures import (
@@ -32,6 +36,7 @@ from bdd_smc.monitor_fixtures import (
     traffic_history_safe,
     traffic_history_unsafe,
 )
+from bdd_smc.monitor import FiniteMonitor
 from bdd_smc.monitor_product import ProductResult, build_monitored_product
 from bdd_smc.symbolic import check as symbolic_check
 from bdd_smc.symbolic import shortest_counterexample
@@ -79,24 +84,19 @@ def _plain(factory: Callable[[], Model]) -> Callable[[], BuiltModel]:
     return build
 
 
-def _traffic_history_safe_built() -> BuiltModel:
-    product = build_monitored_product(traffic_history_safe(), red_preceded_by_yellow())
-    return BuiltModel(product.model, product)
+def _named_monitored_product(
+    named: Callable[[], Model],
+    plant: Callable[[], Model],
+    monitor: Callable[[], FiniteMonitor],
+) -> Callable[[], BuiltModel]:
+    def build() -> BuiltModel:
+        model = named()
+        product = build_monitored_product(plant(), monitor())
+        if product.model != model:
+            raise ValueError("monitored product does not match the named product factory")
+        return BuiltModel(model, product)
 
-
-def _traffic_history_unsafe_built() -> BuiltModel:
-    product = build_monitored_product(traffic_history_unsafe(), red_preceded_by_yellow())
-    return BuiltModel(product.model, product)
-
-
-def _auth_history_safe_built() -> BuiltModel:
-    product = build_monitored_product(auth_history_safe(), pin_history_monitor())
-    return BuiltModel(product.model, product)
-
-
-def _auth_history_unsafe_built() -> BuiltModel:
-    product = build_monitored_product(auth_history_unsafe(), pin_history_monitor())
-    return BuiltModel(product.model, product)
+    return build
 
 
 def default_catalog() -> tuple[CatalogEntry, ...]:
@@ -108,33 +108,59 @@ def default_catalog() -> tuple[CatalogEntry, ...]:
         CatalogEntry("traffic-overlap", "M7", _LAMPS, _plain(traffic_overlap)),
         CatalogEntry("railroad-textbook", "M7", _CROSSING, _plain(railroad_textbook)),
         CatalogEntry("railroad-corrected", "M7", _CROSSING, _plain(railroad_corrected)),
-        CatalogEntry("traffic-history-safe", "M8", _YELLOW, _traffic_history_safe_built),
-        CatalogEntry("traffic-history-unsafe", "M8", _YELLOW, _traffic_history_unsafe_built),
-        CatalogEntry("auth-history-safe", "M8", _PIN, _auth_history_safe_built),
-        CatalogEntry("auth-history-unsafe", "M8", _PIN, _auth_history_unsafe_built),
+        CatalogEntry(
+            "traffic-history-safe",
+            "M8",
+            _YELLOW,
+            _named_monitored_product(
+                traffic_history_safe_product, traffic_history_safe, red_preceded_by_yellow
+            ),
+        ),
+        CatalogEntry(
+            "traffic-history-unsafe",
+            "M8",
+            _YELLOW,
+            _named_monitored_product(
+                traffic_history_unsafe_product, traffic_history_unsafe, red_preceded_by_yellow
+            ),
+        ),
+        CatalogEntry(
+            "auth-history-safe",
+            "M8",
+            _PIN,
+            _named_monitored_product(
+                auth_history_safe_product, auth_history_safe, pin_history_monitor
+            ),
+        ),
+        CatalogEntry(
+            "auth-history-unsafe",
+            "M8",
+            _PIN,
+            _named_monitored_product(
+                auth_history_unsafe_product, auth_history_unsafe, pin_history_monitor
+            ),
+        ),
     )
 
 
 def export_safety_results(
     csv_path: Path,
     json_path: Path,
+    markdown_path: Path,
     *,
     catalog: Sequence[CatalogEntry] | None = None,
     explicit_check: Callable = explicit_check,
     symbolic_check: Callable = symbolic_check,
     shortest_counterexample: Callable = shortest_counterexample,
     cross_check: Callable = compare,
-    markdown_path: Path | None = None,
-    report_writer: Callable | None = None,
     state_limit: int = 4096,
 ) -> int:
-    """Check each catalog model and write the CSV, JSON, and optional report.
+    """Check each catalog model and write the CSV, JSON, and Markdown report.
 
     Returns 0 when every row is a clean agreement, and 1 when any model
     errors, the engines disagree, a symbolic failure has no validated trace,
     or writing a file fails. Later models still run after one model fails.
-    When ``markdown_path`` is set and ``report_writer`` is omitted, the
-    presentation report is written from these same rows and traces.
+    The presentation report is written from these same rows and traces.
     """
     entries = tuple(default_catalog() if catalog is None else catalog)
     rows: list[dict[str, str]] = []
@@ -156,9 +182,7 @@ def export_safety_results(
     try:
         _write_csv(csv_path, rows)
         _write_json(json_path, documents)
-        if markdown_path is not None:
-            writer = report_writer or _write_markdown
-            writer(markdown_path, rows, documents)
+        _write_markdown(markdown_path, rows, documents)
     except OSError:
         return 1
     return 1 if failed else 0
@@ -180,6 +204,8 @@ def _check_entry(
     row["counterexample_exists"] = "no"
     try:
         built = entry.build()
+        if built.product is not None and built.product.model != built.model:
+            raise ValueError("monitored product does not match the named product factory")
     except Exception as exc:
         row["explicit_verdict"] = "ERROR"
         row["symbolic_verdict"] = "ERROR"
@@ -389,14 +415,32 @@ def _write_markdown(path: Path, rows: Sequence[Mapping[str, str]], documents: Se
             "",
             _engine_comparison(rows),
             "",
-            "## Selected counterexamples",
-            "",
-            "The traces below are the validated shortest symbolic counterexamples",
-            "for the unsafe mutex model, the textbook railroad model, and the unsafe",
-            "history-dependent models.",
-            "",
         ]
     )
+    unsuccessful = [
+        row for row in rows if row["cross_check_status"] in {"ERROR", "DISAGREE"}
+    ]
+    if unsuccessful:
+        lines.append("The verification run was not fully successful.")
+        lines.append("")
+        for row in unsuccessful:
+            lines.append(f"- {row['model']}: {row['cross_check_status']}: {row['reason']}")
+        lines.append("")
+    lines.extend(["## Selected counterexamples", ""])
+    if unsuccessful:
+        lines.append(
+            "Selected traces below are omitted when that model has no validated trace."
+        )
+        lines.append("")
+    else:
+        lines.append(
+            "The traces below are the validated shortest symbolic counterexamples"
+        )
+        lines.append(
+            "for the unsafe mutex model, the textbook railroad model, and the unsafe"
+        )
+        lines.append("history-dependent models.")
+        lines.append("")
     for name in (
         "mutex-unsafe",
         "railroad-textbook",
@@ -407,7 +451,15 @@ def _write_markdown(path: Path, rows: Sequence[Mapping[str, str]], documents: Se
         lines.append("")
         document = by_model.get(name)
         if document is None:
-            lines.append("No validated symbolic counterexample was exported for this model.")
+            row = next((item for item in rows if item["model"] == name), None)
+            if row is not None and row["cross_check_status"] in {"ERROR", "DISAGREE"}:
+                lines.append(
+                    "No validated trace is available because the run failed for this model."
+                )
+            else:
+                lines.append(
+                    "No validated symbolic counterexample was exported for this model."
+                )
             lines.append("")
             continue
         lines.append(f"Length in transitions: {document['length']}.")
@@ -451,16 +503,7 @@ def _write_markdown(path: Path, rows: Sequence[Mapping[str, str]], documents: Se
             "",
         ]
     )
-    unsuccessful = [
-        row for row in rows if row["cross_check_status"] in {"ERROR", "DISAGREE"}
-    ]
-    if unsuccessful:
-        lines.append("The verification run was not fully successful.")
-        lines.append("")
-        for row in unsuccessful:
-            lines.append(f"- {row['model']}: {row['cross_check_status']}: {row['reason']}")
-        lines.append("")
-    else:
+    if not unsuccessful:
         lines.append("Every exported row finished with an agreeing verdict.")
         lines.append("")
     path.write_text("\n".join(lines))
@@ -481,9 +524,15 @@ def _engine_comparison(rows: Sequence[Mapping[str, str]]) -> str:
             "Explicit BFS and symbolic BDD agreed on every model in this export. "
             + counts
         )
+    if any(row["cross_check_status"] == "DISAGREE" for row in rows):
+        return (
+            "Explicit BFS and symbolic BDD disagreed on at least one model. "
+            "Rows marked DISAGREE are listed with their reasons below. "
+            "Do not read those rows as a completed safety verdict."
+        )
     return (
-        "Explicit BFS and symbolic BDD did not agree on every model. "
-        "Rows marked ERROR or DISAGREE are listed with their reasons below. "
+        "One or more models finished with ERROR. "
+        "Those rows are listed with their reasons below. "
         "Do not read those rows as a completed safety verdict."
     )
 

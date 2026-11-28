@@ -55,7 +55,8 @@ def test_happy_path_writes_agreed_csv_and_validated_symbolic_traces(tmp_path: Pa
     csv_path = tmp_path / "safety.csv"
     json_path = tmp_path / "counterexamples.json"
 
-    status = export_safety_results(csv_path, json_path)
+    markdown_path = tmp_path / "verification_results.md"
+    status = export_safety_results(csv_path, json_path, markdown_path)
 
     assert status == 0
     rows = _rows(csv_path)
@@ -121,15 +122,19 @@ def test_happy_path_writes_agreed_csv_and_validated_symbolic_traces(tmp_path: Pa
     assert "gate" in rows[5]["safety_property"].lower()
     assert "yellow" in rows[7]["safety_property"].lower()
     assert "pin" in rows[9]["safety_property"].lower()
+    assert markdown_path.is_file()
+    assert "# Safety verification results" in markdown_path.read_text()
 
 
 def test_a_second_run_writes_the_same_files(tmp_path: Path) -> None:
     first_csv, first_json = tmp_path / "a.csv", tmp_path / "a.json"
     second_csv, second_json = tmp_path / "b.csv", tmp_path / "b.json"
-    assert export_safety_results(first_csv, first_json) == 0
-    assert export_safety_results(second_csv, second_json) == 0
+    first_md, second_md = tmp_path / "a.md", tmp_path / "b.md"
+    assert export_safety_results(first_csv, first_json, first_md) == 0
+    assert export_safety_results(second_csv, second_json, second_md) == 0
     assert first_csv.read_text() == second_csv.read_text()
     assert first_json.read_text() == second_json.read_text()
+    assert first_md.read_text() == second_md.read_text()
 
 
 def test_checker_error_continues_and_records_the_reason(tmp_path: Path) -> None:
@@ -146,6 +151,7 @@ def test_checker_error_continues_and_records_the_reason(tmp_path: Path) -> None:
     status = export_safety_results(
         csv_path,
         json_path,
+        tmp_path / "verification_results.md",
         catalog=_two_mutex(),
         explicit_check=explicit_check,
         symbolic_check=_pass_symbolic,
@@ -186,6 +192,7 @@ def test_disagreement_is_recorded_and_is_not_a_safety_fail(tmp_path: Path) -> No
     status = export_safety_results(
         csv_path,
         json_path,
+        tmp_path / "verification_results.md",
         catalog=_two_mutex(),
         explicit_check=lambda model, **_kwargs: _pass_verdict(),
         symbolic_check=symbolic_check,
@@ -214,6 +221,7 @@ def test_invalid_symbolic_trace_is_an_error_and_is_omitted(tmp_path: Path) -> No
     status = export_safety_results(
         csv_path,
         json_path,
+        tmp_path / "verification_results.md",
         catalog=( _mutex_entry("mutex-unsafe", mutex_unsafe),),
         explicit_check=lambda model, **_kwargs: _fail_verdict(),
         symbolic_check=lambda model: _symbolic("FAIL", 1),
@@ -251,6 +259,7 @@ def test_one_state_trace_has_length_zero(tmp_path: Path) -> None:
     status = export_safety_results(
         csv_path,
         json_path,
+        tmp_path / "verification_results.md",
         catalog=(entry,),
         explicit_check=lambda model, **_kwargs: Verdict(
             reachable=frozenset({(0,)}),
@@ -303,11 +312,7 @@ def test_report_headings_and_table_cells_match_the_csv_row(tmp_path: Path) -> No
     json_path = tmp_path / "counterexamples.json"
     markdown_path = tmp_path / "verification_results.md"
 
-    status = export_safety_results(
-        csv_path,
-        json_path,
-        markdown_path=markdown_path,
-    )
+    status = export_safety_results(csv_path, json_path, markdown_path)
 
     assert status == 0
     report = markdown_path.read_text()
@@ -359,7 +364,7 @@ def test_unsuccessful_report_states_the_reasons(tmp_path: Path) -> None:
     status = export_safety_results(
         csv_path,
         json_path,
-        catalog=(_mutex_entry("mutex-safe", mutex_safe),),
+        catalog=(_mutex_entry("mutex-unsafe", mutex_unsafe),),
         explicit_check=explicit_check,
         symbolic_check=_pass_symbolic,
         shortest_counterexample=_no_trace,
@@ -372,17 +377,137 @@ def test_unsuccessful_report_states_the_reasons(tmp_path: Path) -> None:
     assert "The verification run was not fully successful." in report
     assert "explicit exploded" in report
     assert "ERROR" in report
+    assert "did not agree" not in report
+    assert "disagreed" not in report.lower()
+    note = report.index("The verification run was not fully successful.")
+    claim = report.find("The traces below are the validated shortest symbolic counterexamples")
+    assert claim == -1 or note < claim
+    assert "because the run failed" in report
+    assert report.index("not fully successful") < report.index("because the run failed")
+
+
+def test_disagreement_report_uses_disagreement_wording(tmp_path: Path) -> None:
+    csv_path = tmp_path / "safety.csv"
+    json_path = tmp_path / "counterexamples.json"
+    markdown_path = tmp_path / "verification_results.md"
+
+    def cross_check(_model: Model, explicit: Verdict, symbolic: object, **_kwargs: object) -> object:
+        if explicit.result != symbolic.result:
+            raise CrossCheckError("verdict mismatch: explicit PASS, symbolic FAIL")
+        return object()
+
+    status = export_safety_results(
+        csv_path,
+        json_path,
+        catalog=(_mutex_entry("mutex-unsafe", mutex_unsafe),),
+        explicit_check=lambda model, **_kwargs: _pass_verdict(),
+        symbolic_check=lambda model: _symbolic("FAIL", 4),
+        shortest_counterexample=lambda model: ((0, 0), (1, 0), (1, 1)),
+        cross_check=cross_check,
+        markdown_path=markdown_path,
+    )
+
+    assert status == 1
+    report = markdown_path.read_text()
+    assert "The verification run was not fully successful." in report
+    assert "verdict mismatch" in report
+    assert "disagreed" in report.lower()
+    note = report.index("The verification run was not fully successful.")
+    selected = report.index("## Selected counterexamples")
+    assert note < selected
+
+
+def test_cli_always_writes_the_markdown_report(tmp_path: Path, monkeypatch) -> None:
+    captured: dict[str, Path] = {}
+
+    def record(csv_path: Path, json_path: Path, markdown_path: Path, **_kwargs: object) -> int:
+        captured["markdown_path"] = Path(markdown_path)
+        return 0
+
+    monkeypatch.setattr("bdd_smc.cli.export_safety_results", record)
+    status = main(
+        [
+            "export-safety",
+            "--csv",
+            str(tmp_path / "safety.csv"),
+            "--json",
+            str(tmp_path / "counterexamples.json"),
+        ]
+    )
+
+    assert status == 0
+    assert captured["markdown_path"] == Path("docs/verification_results.md")
+
+
+def test_m8_catalog_uses_the_named_product_factories() -> None:
+    from bdd_smc.fixtures import (
+        auth_history_safe_product,
+        auth_history_unsafe_product,
+        traffic_history_safe_product,
+        traffic_history_unsafe_product,
+    )
+    from bdd_smc.verification_export import default_catalog
+
+    factories = {
+        "traffic-history-safe": traffic_history_safe_product,
+        "traffic-history-unsafe": traffic_history_unsafe_product,
+        "auth-history-safe": auth_history_safe_product,
+        "auth-history-unsafe": auth_history_unsafe_product,
+    }
+    matched = [entry for entry in default_catalog() if entry.name in factories]
+    assert [entry.name for entry in matched] == list(factories)
+    for entry in matched:
+        built = entry.build()
+        assert built.product is not None
+        assert built.model == factories[entry.name]()
+        assert built.product.model == built.model
+
+
+def test_mismatched_named_product_is_an_error(tmp_path: Path) -> None:
+    from bdd_smc.monitor_fixtures import red_preceded_by_yellow, traffic_history_safe
+    from bdd_smc.monitor_product import build_monitored_product
+
+    product = build_monitored_product(traffic_history_safe(), red_preceded_by_yellow())
+    entry = CatalogEntry(
+        "traffic-history-safe",
+        "M8",
+        "Red is immediately preceded by yellow.",
+        lambda: BuiltModel(mutex_safe(), product),
+    )
+    csv_path = tmp_path / "safety.csv"
+    json_path = tmp_path / "counterexamples.json"
+    markdown_path = tmp_path / "verification_results.md"
+
+    status = export_safety_results(
+        csv_path,
+        json_path,
+        catalog=(entry,),
+        explicit_check=lambda model, **_kwargs: _pass_verdict(),
+        symbolic_check=_pass_symbolic,
+        shortest_counterexample=_no_trace,
+        cross_check=_agree,
+        markdown_path=markdown_path,
+    )
+
+    assert status == 1
+    row = _rows(csv_path)[0]
+    assert row["explicit_verdict"] == "ERROR"
+    assert row["symbolic_verdict"] == "ERROR"
+    assert row["cross_check_status"] == "ERROR"
+    assert "named product" in row["reason"]
+    report = markdown_path.read_text()
+    assert "disagreed" not in report.lower()
+    assert "did not agree" not in report
 
 
 def _assignment_text(state: dict[str, int]) -> str:
     return ", ".join(f"{name}={bit}" for name, bit in state.items())
 
 
-def test_report_writer_is_optional(tmp_path: Path) -> None:
+def test_generated_markdown_is_what_callers_read(tmp_path: Path) -> None:
     csv_path = tmp_path / "safety.csv"
     json_path = tmp_path / "counterexamples.json"
     markdown_path = tmp_path / "report.md"
-    calls: list[Path] = []
 
     status = export_safety_results(
         csv_path,
@@ -393,12 +518,13 @@ def test_report_writer_is_optional(tmp_path: Path) -> None:
         shortest_counterexample=_no_trace,
         cross_check=_agree,
         markdown_path=markdown_path,
-        report_writer=lambda path, _rows, _documents: calls.append(path),
     )
 
     assert status == 0
-    assert calls == [markdown_path]
-    assert not markdown_path.exists()
+    report = markdown_path.read_text()
+    assert "mutex-safe" in report
+    assert "AGREE" in report
+    assert "Every exported row finished with an agreeing verdict." in report
 
 
 def _two_mutex() -> tuple[CatalogEntry, ...]:
