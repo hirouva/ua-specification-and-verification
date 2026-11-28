@@ -14,6 +14,10 @@ python -m bdd_smc check traffic-safe --engine both
 python -m bdd_smc check traffic-dark --engine symbolic
 python -m bdd_smc check railroad-textbook --engine symbolic
 python -m bdd_smc check railroad-corrected --engine both
+python -m bdd_smc check traffic-history-safe --engine both
+python -m bdd_smc check traffic-history-unsafe --engine both
+python -m bdd_smc check auth-history-safe --engine both
+python -m bdd_smc check auth-history-unsafe --engine both
 ```
 
 Leave the plots on screen from the committed files, or open them while speaking:
@@ -59,5 +63,29 @@ FAIL
 ```
 
 `railroad-corrected` is the project edit of that encoding. It still lets a train cross with the gate down, and it drops the short unsafe entry. Both engines print `PASS` and agree. A passing check has no trace. `traffic-overlap` is the red-and-yellow fault. It stays in the README and the tests; this talk does not run it.
+
+The last four commands check compiled products, not the plants alone. The printed line is still a raw Boolean tuple. Plant bits come first. Two monitor bits follow. The full legend is `docs/monitor_safety.md`.
+
+`traffic-history-safe` is the green, yellow, red cycle beside a monitor that remembers whether the previous color was yellow. Both engines print `PASS` and agree. No trace. `traffic-history-unsafe` adds a green-to-red shortcut. The lamps are still exactly one color at a time, which is why the old one-lamp invariant would pass. The product fails. Five bits: `red`, `yellow`, `green`, then `traffic_b0`, `traffic_b1`. State 0 of the monitor is `(0, 0)` (`NO_PREVIOUS_YELLOW`). State 2 is `(0, 1)` (`BAD`).
+
+```text
+FAIL
+Engines agree: YES
+(0, 0, 1, 0, 0) -> (1, 0, 0, 0, 1)
+```
+
+Read that as green with no previous yellow, then red with the monitor in `BAD`. Red was not immediately preceded by yellow (Example 3.23, printed pp. 112–113). The product construction is Definition 4.16 (printed p. 165). Regular safety becomes the invariant “the monitor is never in `BAD`” (Theorem 4.19, printed p. 167, and Algorithm 5, printed p. 169). A bad prefix is Definition 3.22 (printed p. 112).
+
+`auth-history-safe` is a PIN, then a later withdrawal. Both engines print `PASS` and agree. `auth-history-unsafe` withdraws while `pin_ok` is still false. Four bits: `pin_ok`, `withdraw`, then `pin_b0`, `pin_b1`. `NOT_AUTHENTICATED` is `(0, 0)`. `BAD` is `(0, 1)`.
+
+```text
+FAIL
+Engines agree: YES
+(0, 0, 0, 0) -> (0, 1, 0, 1)
+```
+
+Read that as idle and not authenticated, then a withdrawal with the monitor in `BAD`. This PIN rule is a project monitor. It is not the unbounded coin balance of Example 4.15 (printed p. 163).
+
+Say the limits in one sentence: deterministic monitors only, no LTL translation, no unbounded coin balance, and the product grows with the monitor states, the observation patterns, and the plant commands. The Boolean encoding is Section 6.7 (printed pp. 381–421). This checker still reaches forward. The textbook’s symbolic image is mostly a backward preimage.
 
 The plots are from `toggle_n`, a different model, measured earlier and committed. Each of `n` bits can flip. Every valuation is reachable, so every recorded verdict is `FAIL`, and the finished reachable diagram is the constant true function: one node, from 16 states up to 4096. The runtime plot compares the documented totals. Explicit time is lower at the two smaller sizes; symbolic time is lower at the three larger sizes. The node plot stays flat. That flat line is the size of the answer after the iteration finishes. It is not a receipt for a cheap iteration, and it is not a claim that symbolic checking wins on every model. Only the interleaved variable order was measured. The write-up of those boundaries is `experiments/toggle.md`, and the algorithm on the mutex example is `docs/algorithm_explained.md`.

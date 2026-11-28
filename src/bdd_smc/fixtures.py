@@ -5,8 +5,19 @@ The false-initial model stays a test helper and is not registered here.
 
 from __future__ import annotations
 
+from bdd_smc.auth_history import (
+    auth_history_safe,
+    auth_history_unsafe,
+    pin_history_monitor,
+)
 from bdd_smc.expressions import And, Const, Expr, Not, Var
 from bdd_smc.model import GuardedCommand, Model
+from bdd_smc.monitor_fixtures import (
+    red_preceded_by_yellow,
+    traffic_history_safe,
+    traffic_history_unsafe,
+)
+from bdd_smc.monitor_product import build_monitored_product
 from bdd_smc.textbook_fixtures import traffic_dark, traffic_overlap, traffic_safe
 
 
@@ -204,6 +215,26 @@ def railroad_corrected() -> Model:
     return _railroad_model("railroad-corrected", _railroad_commands(rows))
 
 
+def traffic_history_safe_product() -> Model:
+    """Compiled product: green-yellow-red cycle with the yellow-before-red monitor."""
+    return build_monitored_product(traffic_history_safe(), red_preceded_by_yellow()).model
+
+
+def traffic_history_unsafe_product() -> Model:
+    """Compiled product: the same cycle plus a green-to-red shortcut."""
+    return build_monitored_product(traffic_history_unsafe(), red_preceded_by_yellow()).model
+
+
+def auth_history_safe_product() -> Model:
+    """Compiled product: pin_ok, then a later withdrawal."""
+    return build_monitored_product(auth_history_safe(), pin_history_monitor()).model
+
+
+def auth_history_unsafe_product() -> Model:
+    """Compiled product: withdrawal with no earlier pin_ok."""
+    return build_monitored_product(auth_history_unsafe(), pin_history_monitor()).model
+
+
 NAMED_MODELS = {
     "mutex-safe": mutex_safe,
     "mutex-unsafe": mutex_unsafe,
@@ -212,4 +243,8 @@ NAMED_MODELS = {
     "traffic-overlap": traffic_overlap,
     "railroad-textbook": railroad_textbook,
     "railroad-corrected": railroad_corrected,
+    "traffic-history-safe": traffic_history_safe_product,
+    "traffic-history-unsafe": traffic_history_unsafe_product,
+    "auth-history-safe": auth_history_safe_product,
+    "auth-history-unsafe": auth_history_unsafe_product,
 }

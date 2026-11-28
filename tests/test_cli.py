@@ -38,9 +38,43 @@ def test_list_models_lists_mutex_fixtures_and_not_the_false_initial_helper() -> 
         "traffic-overlap",
         "railroad-textbook",
         "railroad-corrected",
+        "traffic-history-safe",
+        "traffic-history-unsafe",
+        "auth-history-safe",
+        "auth-history-unsafe",
     ]
     assert "false-initial" not in result.stdout
     assert "vacuous" not in result.stdout
+
+
+def test_history_products_both_engines_agree_on_pass_and_fail_traces() -> None:
+    """The four named models are compiled products. CLI text stays raw tuples."""
+    safe_names = ("traffic-history-safe", "auth-history-safe")
+    unsafe_traces = {
+        "traffic-history-unsafe": (
+            (0, 0, 1, 0, 0),
+            (1, 0, 0, 0, 1),
+        ),
+        "auth-history-unsafe": (
+            (0, 0, 0, 0),
+            (0, 1, 0, 1),
+        ),
+    }
+
+    for name in safe_names:
+        result = _run("check", name, "--engine", "both")
+        assert result.returncode == 0
+        assert result.stdout == "PASS\nEngines agree: YES\n"
+        assert "->" not in result.stdout
+
+    for name, trace in unsafe_traces.items():
+        result = _run("check", name, "--engine", "both")
+        assert result.returncode == 0
+        lines = result.stdout.splitlines()
+        assert lines[0] == "FAIL"
+        assert "PASS" not in result.stdout
+        assert "Engines agree: YES" in lines
+        assert _printed_trace(result.stdout) == trace
 
 
 def test_check_railroad_corrected_explicit_reports_pass() -> None:
