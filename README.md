@@ -1,4 +1,4 @@
-# Symbolic safety checker
+# University of Antwerp - Specification and Verification (UA_2001WETFSP_2627) - Project: Symbolic safety checker
 
 This repository is a Python implementation of BDD-based symbolic safety model checking. It uses [OxiDD](https://oxidd.net/) for binary decision diagram (BDD) operations. A BDD is a compressed representation of a Boolean function. Reachable states can be stored and updated as diagrams instead of listing every assignment.
 
