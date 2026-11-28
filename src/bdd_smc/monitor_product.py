@@ -13,13 +13,7 @@ from types import MappingProxyType
 
 from bdd_smc.expressions import And, Const, Expr, Not, Or, Var, variable_names
 from bdd_smc.model import GuardedCommand, Model
-from bdd_smc.monitor import FiniteMonitor, MonitorError
-
-
-def _bit_count(state_count: int) -> int:
-    if state_count <= 1:
-        return 1
-    return (state_count - 1).bit_length()
+from bdd_smc.monitor import FiniteMonitor, MonitorError, monitor_bit_count
 
 
 def _encode(index: int, width: int) -> tuple[int, ...]:
@@ -101,7 +95,7 @@ class ProductResult:
 
 
 def build_monitored_product(plant: Model, monitor: FiniteMonitor) -> ProductResult:
-    width = _bit_count(len(monitor.states))
+    width = monitor_bit_count(len(monitor.states))
     monitor_variables = tuple(f"{monitor.name}_b{index}" for index in range(width))
     plant_names = set(plant.variables)
     for name in monitor_variables:

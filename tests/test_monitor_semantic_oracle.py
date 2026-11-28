@@ -11,6 +11,7 @@ from itertools import product as bit_product
 
 import pytest
 
+from bdd_smc.cross_check import cross_check
 from bdd_smc.expressions import And, Const, Expr, Not, Or, Var, evaluate
 from bdd_smc.model import GuardedCommand, Model
 from bdd_smc.monitor import FiniteMonitor, MonitorError, step
@@ -110,6 +111,14 @@ def _assert_oracle_agrees(plant: Model, monitor: FiniteMonitor) -> ProductResult
         assert evaluate(model.bad, environment) == (1 if plant_bad or monitor_bad else 0)
     assert decoded == expected
     return result
+
+
+def _assert_engines_agree(model: Model) -> None:
+    """The explicit search and the BDD reachable set name the same states."""
+    compared = cross_check(model)
+    assert compared.report == "Engines agree: YES"
+    assert compared.reachable_states is not None
+    assert compared.symbolic.reachable_state_count == len(compared.reachable_states)
 
 
 def _traffic_monitor(plant_variables: tuple[str, ...] = ("g", "y", "r")) -> FiniteMonitor:
@@ -298,6 +307,7 @@ def test_nondeterministic_branch_keeps_both_successors() -> None:
 
     assert plant_successors == {_YELLOW, _RED}
     assert len(result.model.successors(initial)) == 2
+    _assert_engines_agree(result.model)
 
 
 def test_simultaneous_swap_is_observed_after_both_assignments() -> None:
@@ -326,6 +336,7 @@ def test_simultaneous_swap_is_observed_after_both_assignments() -> None:
     initial = (0, 1, 0)  # a, b, swapm_b0; ok is code 0
     assert evaluate(result.model.initial, dict(zip(result.model.variables, initial, strict=True)))
     assert result.model.successors(initial) == ((1, 0, 1),)
+    _assert_engines_agree(result.model)
 
 
 def test_partial_update_keeps_an_unmentioned_variable() -> None:
@@ -349,6 +360,7 @@ def test_partial_update_keeps_an_unmentioned_variable() -> None:
     result = _assert_oracle_agrees(plant, monitor)
 
     assert result.model.successors((0, 1, 0)) == ((1, 1, 0),)
+    _assert_engines_agree(result.model)
 
 
 def test_stutter_observes_the_repeated_state() -> None:
@@ -375,6 +387,7 @@ def test_stutter_observes_the_repeated_state() -> None:
     result = _assert_oracle_agrees(plant, monitor)
     # fresh=00, once=10, bad=01. Initial x=1 is already once.
     assert result.model.successors((1, 1, 0)) == ((1, 0, 1),)
+    _assert_engines_agree(result.model)
 
 
 def test_plant_with_no_commands_stutters() -> None:
@@ -392,6 +405,7 @@ def test_plant_with_no_commands_stutters() -> None:
 
     assert result.model.successors((0, 0)) == ((0, 0),)
     assert independent_reachable_pairs(plant, monitor) == {((0,), "ok")}
+    _assert_engines_agree(result.model)
 
 
 def test_plant_bad_holds_while_the_monitor_stays_out_of_its_bad_set() -> None:
@@ -416,6 +430,7 @@ def test_plant_bad_holds_while_the_monitor_stays_out_of_its_bad_set() -> None:
     assert evaluate(result.model.bad, environment) == 1
     assert "ok" not in monitor.bad_states
     assert independent_reachable_pairs(plant, monitor) == {((1,), "ok")}
+    _assert_engines_agree(result.model)
 
 
 def test_unused_two_bit_code_for_three_states_is_unreachable() -> None:
@@ -438,6 +453,7 @@ def test_unused_two_bit_code_for_three_states_is_unreachable() -> None:
 
     assert (1, 1) not in reachable_codes
     assert reachable_codes <= {(0, 0), (1, 0)}
+    _assert_engines_agree(result.model)
 
 
 def test_two_monitors_with_different_state_counts_agree() -> None:
@@ -483,6 +499,8 @@ def test_two_monitors_with_different_state_counts_agree() -> None:
     assert two_result.monitor_variables == ("two_b0",)
     assert three_result.monitor_variables == ("three_b0", "three_b1")
     assert len(two.states) != len(three.states)
+    _assert_engines_agree(two_result.model)
+    _assert_engines_agree(three_result.model)
 
 
 def test_colliding_monitor_bit_name_is_rejected() -> None:

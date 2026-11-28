@@ -14,7 +14,7 @@ class MonitorError(ValueError):
     """The finite monitor definition is malformed."""
 
 
-def _monitor_bit_count(state_count: int) -> int:
+def monitor_bit_count(state_count: int) -> int:
     if state_count <= 1:
         return 1
     return (state_count - 1).bit_length()
@@ -63,7 +63,7 @@ def _validate(
             raise MonitorError(f"undeclared plant variable: {undeclared}")
 
     plant = set(plant_variables)
-    for index in range(_monitor_bit_count(len(states))):
+    for index in range(monitor_bit_count(len(states))):
         bit_name = f"{name}_b{index}"
         if bit_name in plant:
             raise MonitorError(f"monitor variable collides with a plant variable: {bit_name}")
