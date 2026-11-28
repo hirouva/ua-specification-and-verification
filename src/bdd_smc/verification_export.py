@@ -1,0 +1,357 @@
+"""Export safety verdicts and validated symbolic counterexamples.
+
+The public seam is ``export_safety_results``. It runs the supplied checkers
+on a fixed catalog and writes the CSV and JSON artifacts. A Markdown report
+writer can be passed in later; this module does not generate one.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from bdd_smc.auth_history import (
+    auth_history_safe,
+    auth_history_unsafe,
+    pin_history_monitor,
+)
+from bdd_smc.cross_check import CrossCheckError, compare
+from bdd_smc.explicit import check as explicit_check
+from bdd_smc.expressions import evaluate
+from bdd_smc.fixtures import (
+    mutex_safe,
+    mutex_unsafe,
+    railroad_corrected,
+    railroad_textbook,
+)
+from bdd_smc.model import Model
+from bdd_smc.monitor_fixtures import (
+    red_preceded_by_yellow,
+    traffic_history_safe,
+    traffic_history_unsafe,
+)
+from bdd_smc.monitor_product import ProductResult, build_monitored_product
+from bdd_smc.symbolic import check as symbolic_check
+from bdd_smc.symbolic import shortest_counterexample
+from bdd_smc.textbook_fixtures import traffic_dark, traffic_overlap, traffic_safe
+
+CSV_COLUMNS = (
+    "model",
+    "milestone",
+    "safety_property",
+    "explicit_verdict",
+    "symbolic_verdict",
+    "explicit_reachable_state_count",
+    "symbolic_reachable_state_count",
+    "cross_check_status",
+    "counterexample_exists",
+    "counterexample_length",
+    "reason",
+)
+
+_MUTEX = "The two processes are never in the critical section at the same time."
+_LAMPS = "Exactly one lamp is on."
+_CROSSING = "The train is not in the crossing while the gate is up."
+_YELLOW = "Red is immediately preceded by yellow."
+_PIN = "Withdrawal occurs only after an earlier successful PIN."
+
+
+@dataclass(frozen=True)
+class BuiltModel:
+    model: Model
+    product: ProductResult | None = None
+
+
+@dataclass(frozen=True)
+class CatalogEntry:
+    name: str
+    milestone: str
+    safety_property: str
+    build: Callable[[], BuiltModel]
+
+
+def _plain(factory: Callable[[], Model]) -> Callable[[], BuiltModel]:
+    def build() -> BuiltModel:
+        return BuiltModel(factory())
+
+    return build
+
+
+def _traffic_history_safe_built() -> BuiltModel:
+    product = build_monitored_product(traffic_history_safe(), red_preceded_by_yellow())
+    return BuiltModel(product.model, product)
+
+
+def _traffic_history_unsafe_built() -> BuiltModel:
+    product = build_monitored_product(traffic_history_unsafe(), red_preceded_by_yellow())
+    return BuiltModel(product.model, product)
+
+
+def _auth_history_safe_built() -> BuiltModel:
+    product = build_monitored_product(auth_history_safe(), pin_history_monitor())
+    return BuiltModel(product.model, product)
+
+
+def _auth_history_unsafe_built() -> BuiltModel:
+    product = build_monitored_product(auth_history_unsafe(), pin_history_monitor())
+    return BuiltModel(product.model, product)
+
+
+def default_catalog() -> tuple[CatalogEntry, ...]:
+    return (
+        CatalogEntry("mutex-safe", "M1-M3", _MUTEX, _plain(mutex_safe)),
+        CatalogEntry("mutex-unsafe", "M1-M3", _MUTEX, _plain(mutex_unsafe)),
+        CatalogEntry("traffic-safe", "M7", _LAMPS, _plain(traffic_safe)),
+        CatalogEntry("traffic-dark", "M7", _LAMPS, _plain(traffic_dark)),
+        CatalogEntry("traffic-overlap", "M7", _LAMPS, _plain(traffic_overlap)),
+        CatalogEntry("railroad-textbook", "M7", _CROSSING, _plain(railroad_textbook)),
+        CatalogEntry("railroad-corrected", "M7", _CROSSING, _plain(railroad_corrected)),
+        CatalogEntry("traffic-history-safe", "M8", _YELLOW, _traffic_history_safe_built),
+        CatalogEntry("traffic-history-unsafe", "M8", _YELLOW, _traffic_history_unsafe_built),
+        CatalogEntry("auth-history-safe", "M8", _PIN, _auth_history_safe_built),
+        CatalogEntry("auth-history-unsafe", "M8", _PIN, _auth_history_unsafe_built),
+    )
+
+
+def export_safety_results(
+    csv_path: Path,
+    json_path: Path,
+    *,
+    catalog: Sequence[CatalogEntry] | None = None,
+    explicit_check: Callable = explicit_check,
+    symbolic_check: Callable = symbolic_check,
+    shortest_counterexample: Callable = shortest_counterexample,
+    cross_check: Callable = compare,
+    markdown_path: Path | None = None,
+    report_writer: Callable | None = None,
+    state_limit: int = 4096,
+) -> int:
+    """Check each catalog model and write the CSV and JSON files.
+
+    Returns 0 when every row is a clean agreement, and 1 when any model
+    errors, the engines disagree, a symbolic failure has no validated trace,
+    or writing a file fails. Later models still run after one model fails.
+    """
+    entries = tuple(default_catalog() if catalog is None else catalog)
+    rows: list[dict[str, str]] = []
+    documents: list[dict] = []
+    failed = False
+    for entry in entries:
+        row, document, row_failed = _check_entry(
+            entry,
+            explicit_check=explicit_check,
+            symbolic_check=symbolic_check,
+            shortest_counterexample=shortest_counterexample,
+            cross_check=cross_check,
+            state_limit=state_limit,
+        )
+        rows.append(row)
+        if document is not None:
+            documents.append(document)
+        failed = failed or row_failed
+    try:
+        _write_csv(csv_path, rows)
+        _write_json(json_path, documents)
+        if markdown_path is not None and report_writer is not None:
+            report_writer(markdown_path, rows, documents)
+    except OSError:
+        return 1
+    return 1 if failed else 0
+
+
+def _check_entry(
+    entry: CatalogEntry,
+    *,
+    explicit_check: Callable,
+    symbolic_check: Callable,
+    shortest_counterexample: Callable,
+    cross_check: Callable,
+    state_limit: int,
+) -> tuple[dict[str, str], dict | None, bool]:
+    row = {column: "" for column in CSV_COLUMNS}
+    row["model"] = entry.name
+    row["milestone"] = entry.milestone
+    row["safety_property"] = entry.safety_property
+    row["counterexample_exists"] = "no"
+    try:
+        built = entry.build()
+    except Exception as exc:
+        row["explicit_verdict"] = "ERROR"
+        row["symbolic_verdict"] = "ERROR"
+        row["cross_check_status"] = "ERROR"
+        row["reason"] = f"{type(exc).__name__}: {exc}"
+        return row, None, True
+
+    explicit_result, explicit_error = _call_engine(
+        lambda: explicit_check(built.model, state_limit=state_limit)
+    )
+    symbolic_result, symbolic_error = _call_engine(lambda: symbolic_check(built.model))
+    if explicit_error is not None:
+        row["explicit_verdict"] = "ERROR"
+    else:
+        row["explicit_verdict"] = explicit_result.result
+        row["explicit_reachable_state_count"] = str(len(explicit_result.reachable))
+    if symbolic_error is not None:
+        row["symbolic_verdict"] = "ERROR"
+    else:
+        row["symbolic_verdict"] = symbolic_result.result
+        row["symbolic_reachable_state_count"] = str(symbolic_result.reachable_state_count)
+
+    reasons: list[str] = []
+    if explicit_error is not None:
+        reasons.append(f"explicit: {type(explicit_error).__name__}: {explicit_error}")
+    if symbolic_error is not None:
+        reasons.append(f"symbolic: {type(symbolic_error).__name__}: {symbolic_error}")
+
+    agreed = False
+    if explicit_error is None and symbolic_error is None:
+        if explicit_result.result == "SKIPPED_LIMIT":
+            reasons.append(explicit_result.reason or "explicit state limit exceeded")
+        else:
+            try:
+                cross_check(
+                    built.model,
+                    explicit_result,
+                    symbolic_result,
+                    state_limit=state_limit,
+                )
+            except CrossCheckError as exc:
+                reasons.append(str(exc))
+                row["cross_check_status"] = "DISAGREE"
+            else:
+                if explicit_result.result == symbolic_result.result and explicit_result.result in {
+                    "PASS",
+                    "FAIL",
+                }:
+                    agreed = True
+                    row["cross_check_status"] = "AGREE"
+                else:
+                    reasons.append(
+                        f"verdict mismatch: explicit {explicit_result.result}, "
+                        f"symbolic {symbolic_result.result}"
+                    )
+                    row["cross_check_status"] = "DISAGREE"
+    if row["cross_check_status"] == "":
+        row["cross_check_status"] = "ERROR"
+
+    document = None
+    trace_failed = False
+    if symbolic_error is None and symbolic_result.result == "FAIL":
+        document, trace_reason = _validated_document(
+            entry,
+            built,
+            shortest_counterexample=shortest_counterexample,
+        )
+        if trace_reason is not None:
+            reasons.append(trace_reason)
+            document = None
+            trace_failed = True
+            row["cross_check_status"] = "ERROR"
+        else:
+            assert document is not None
+            row["counterexample_exists"] = "yes"
+            row["counterexample_length"] = str(document["length"])
+    elif symbolic_error is None and symbolic_result.result != "PASS" and not reasons:
+        reasons.append(f"symbolic verdict {symbolic_result.result}")
+
+    row["reason"] = "; ".join(reason for reason in reasons if reason)
+    failed = not agreed or trace_failed or row["cross_check_status"] != "AGREE"
+    if symbolic_error is None and symbolic_result.result == "FAIL" and document is None:
+        failed = True
+    if agreed and symbolic_result.result == "PASS":
+        row["counterexample_exists"] = "no"
+        row["counterexample_length"] = ""
+        row["reason"] = ""
+        document = None
+    return row, document, failed
+
+
+def _call_engine(call: Callable) -> tuple[object | None, Exception | None]:
+    try:
+        return call(), None
+    except Exception as exc:
+        return None, exc
+
+
+def _validated_document(
+    entry: CatalogEntry,
+    built: BuiltModel,
+    *,
+    shortest_counterexample: Callable,
+) -> tuple[dict | None, str | None]:
+    try:
+        trace = shortest_counterexample(built.model)
+    except Exception as exc:
+        return None, f"counterexample: {type(exc).__name__}: {exc}"
+    if not trace:
+        return None, "symbolic FAIL has no validated counterexample"
+    reason = _trace_rejection(built.model, trace)
+    if reason is not None:
+        return None, reason
+    states = [
+        {name: bit for name, bit in zip(built.model.variables, state, strict=True)}
+        for state in trace
+    ]
+    document: dict = {
+        "model": entry.name,
+        "milestone": entry.milestone,
+        "length": len(trace) - 1,
+        "trace": states,
+    }
+    if built.product is not None:
+        try:
+            plant_trace, monitor_trace = _project(built.product, trace)
+        except KeyError:
+            return None, "monitor bits do not decode to a monitor state"
+        document["plant_trace"] = plant_trace
+        document["monitor_trace"] = monitor_trace
+    return document, None
+
+
+def _trace_rejection(model: Model, trace: tuple[tuple[int, ...], ...]) -> str | None:
+    if not trace:
+        return "symbolic FAIL has no validated counterexample"
+    for state in trace:
+        if len(state) != len(model.variables):
+            return "counterexample state does not match the model variables"
+    environment = dict(zip(model.variables, trace[0], strict=True))
+    if evaluate(model.initial, environment) != 1:
+        return "counterexample does not start in an initial state"
+    for previous, nxt in zip(trace, trace[1:], strict=False):
+        if nxt not in model.successors(previous):
+            return "counterexample takes a transition that is not enabled"
+    if evaluate(model.bad, dict(zip(model.variables, trace[-1], strict=True))) != 1:
+        return "counterexample does not end in a bad state"
+    return None
+
+
+def _project(
+    product: ProductResult, trace: tuple[tuple[int, ...], ...]
+) -> tuple[list[dict[str, int]], list[str]]:
+    plant_names = product.plant_variables
+    monitor_names = product.monitor_variables
+    codes = {code: name for name, code in product.monitor_state_codes.items()}
+    plant_trace: list[dict[str, int]] = []
+    monitor_trace: list[str] = []
+    for state in trace:
+        assignment = dict(zip(product.model.variables, state, strict=True))
+        plant_trace.append({name: assignment[name] for name in plant_names})
+        bits = tuple(assignment[name] for name in monitor_names)
+        monitor_trace.append(codes[bits])
+    return plant_trace, monitor_trace
+
+
+def _write_csv(path: Path, rows: Sequence[Mapping[str, str]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=CSV_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _write_json(path: Path, documents: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(documents, indent=2) + "\n")
