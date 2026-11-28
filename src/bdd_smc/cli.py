@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         return export_safety_results(
             Path(args.csv),
             Path(args.json),
-            markdown_path=Path(args.markdown),
+            Path(args.markdown),
         )
 
     return run_check(args.name, args.engine)
