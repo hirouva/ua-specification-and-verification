@@ -1,6 +1,6 @@
 # M7 Specification — Textbook-Based Invariant Safety Case Studies
 
-**Status:** Draft for `/grill-me` review, then `/to-spec` / issue-based implementation  
+**Status:** Implemented and merged
 **Repository destination:** `M7_SPEC.md`  
 **Project:** BDD-Based Symbolic Model Checking for Safety Properties  
 **Prerequisite:** M1–M6 completed, tests passing  
