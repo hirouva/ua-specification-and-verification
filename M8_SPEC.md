@@ -135,7 +135,18 @@ def build_monitored_product(plant: Model, monitor: FiniteMonitor) -> ProductResu
     ...
 ```
 
-This API is a **proposal**, not an existing repository API. Reconcile exact names and type choices during M8 specification review. Do not silently break `Model`, existing engine return types, or CLI APIs.
+This API is the **settled public contract** from the M8 review. Do not silently break `Model`, existing engine return types, or CLI APIs.
+
+### 2.1 Settled encoding and presentation
+
+- Encode state `i` in `states` as the binary of `i` using `max(1, ceil(log2(|Q|)))` bits, least-significant bit first.
+- Name those bits `{monitor.name}_b0`, `{monitor.name}_b1`, and so on. Reject the monitor if any of those names is already a plant variable.
+- Product `Model.variables` is the plant variables, in their original order, followed by the monitor bits.
+- `ProductResult.monitor_state_codes` maps each monitor state name to that bit tuple. Decoding is the inverse on codes that appear in the map. Unused codes are not mapped onto a monitor state and must be unreachable from every valid product initial state and from every compiled transition.
+- Encoding changes only the appended monitor coordinates. Projecting a product transition onto the plant variables yields a legal plant successor, including nondeterminism, simultaneous updates, partial updates, and implicit stutter.
+- `MonitorError(ValueError)` is the only error type for a malformed monitor. `bad_states` is closed: every transition from a bad state lands in `bad_states`.
+- The user supplies a total table: one next state for every state and every observation vector.
+- Register `traffic-history-safe`, `traffic-history-unsafe`, `auth-history-safe`, and `auth-history-unsafe` as ordinary named models whose `Model` is already the compiled product. CLI output stays raw Boolean tuples. The plant-state, monitor-state, and bit-tuple correspondence, and the projected counterexamples for the unsafe examples, belong in the documentation and the notebook.
 
 Validate at construction time:
 
