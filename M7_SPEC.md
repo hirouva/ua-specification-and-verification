@@ -237,7 +237,7 @@ Document the state-variable order, decode raw bit tuples in an accompanying tabl
 
 ## 9. Agent workflow
 
-1. Read `SPEC.md`, `BDD_THEORY_NOTES.md`, and `reference/TEXTBOOK_REFERENCES_M7_M8.md`.
+1. Read `SPEC.md`, `reference/BDD_THEORY_NOTES.md`, and `reference/TEXTBOOK_REFERENCES_M7_M8.md`.
 2. Use `/grill-me` **only for real unresolved choices** (especially railroad source reconstruction and exact variant behavior). Do not repeatedly ask about already-defined defaults.
 3. Create/review an implementation issue/spec with `/to-spec`, reconciling it with this document; **this file is the milestone baseline**, not permission to silently override `SPEC.md`.
 4. Implement M7 in small tested steps.

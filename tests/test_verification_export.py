@@ -203,7 +203,7 @@ def test_unexpected_cross_check_exception_is_recorded_and_later_models_continue(
     rows = _rows(csv_path)
     assert rows[0]["model"] == "mutex-safe"
     assert rows[0]["cross_check_status"] == "ERROR"
-    assert rows[0]["reason"] == "RuntimeError: cross-check exploded"
+    assert rows[0]["reason"] == "cross-check: RuntimeError: cross-check exploded"
     assert rows[1]["model"] == "mutex-unsafe"
     assert rows[1]["cross_check_status"] == "AGREE"
     assert rows[1]["reason"] == ""
@@ -212,7 +212,7 @@ def test_unexpected_cross_check_exception_is_recorded_and_later_models_continue(
     report = markdown_path.read_text()
     assert "mutex-safe" in report
     assert "ERROR" in report
-    assert "RuntimeError: cross-check exploded" in report
+    assert "cross-check: RuntimeError: cross-check exploded" in report
 
 
 def test_disagreement_is_recorded_and_is_not_a_safety_fail(tmp_path: Path) -> None:

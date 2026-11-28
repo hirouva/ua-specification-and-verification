@@ -504,7 +504,7 @@ The existing checker core and OxiDD calls should be reused without modifications
 
 ## 11. Agent workflow and review policy
 
-1. Read `SPEC.md`, `BDD_THEORY_NOTES.md`, `reference/TEXTBOOK_REFERENCES_M7_M8.md`, `M7_SPEC.md`, and this file.
+1. Read `SPEC.md`, `reference/BDD_THEORY_NOTES.md`, `reference/TEXTBOOK_REFERENCES_M7_M8.md`, `M7_SPEC.md`, and this file.
 2. Confirm M7 is merged; **do not start M8 otherwise**.
 3. Use `/grill-me` for only genuinely unresolved implementation choices (e.g. representation of monitor transitions/bit names). The **initial observation rule and target-observation rule are NOT optional choices**; they follow the textbook product semantics.
 4. Use `/to-spec` to turn this baseline into a detailed reviewed implementation issue before coding.
