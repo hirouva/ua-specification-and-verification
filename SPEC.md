@@ -313,6 +313,32 @@ For `n >= 1`, variables `b_0, ..., b_(n-1)`:
 
 After the required fixtures pass, add one structural contrast model (e.g. a saturating counter or bounded protocol) that does **not** simply reach all Boolean valuations. Aim to study how reachable-set shape and transition structure affect BDD size. This is optional, not a blocker for MVP completion.
 
+### 5.5 Milestone 7 case studies
+
+M7 keeps the same `Model`, guarded-command semantics, and BDD checker. It adds textbook-grounded fixtures and registers them as ordinary named models. The full baseline is the closed [Milestone 7 specification](https://github.com/hirouva/ua-specification-and-verification/issues/69).
+
+**Traffic light.** Variables, in order, are `red`, `yellow`, `green`. A lit lamp is `1`. The bad predicate is the negation of exactly one lamp on. The safe cycle and the faulty variants (dark, overlap) are project models. They are not a claim that Example 3.23 or Example 4.18 is reproduced as a diagram. Example 4.18, with a simultaneous red-and-yellow phase, is a different traffic example and is not this model.
+
+**Railroad crossing.** Encode the textbook composite transition system from Example 2.30 and Figure 2.16 with five Boolean variables: two for the train, two for the controller, and one for the gate. The unsafe textbook prefix reaches a bad state in two transitions. A corrected variant removes the three transitions that make that prefix possible. Implicit stutter, when no command is enabled, stays the existing model rule.
+
+Both studies are checked by the existing explicit checker, symbolic checker, cross-check, and shortest symbolic counterexample. No checker branch depends on the model name.
+
+### 5.6 Milestone 8 regular safety
+
+M8 checks history-dependent regular safety by building a product model and reusing the invariant checker. It does not turn `symbolic.check` into an LTL checker. The full baseline is the closed [Milestone 8 specification](https://github.com/hirouva/ua-specification-and-verification/issues/70).
+
+A plant is an ordinary `Model`. A finite monitor is a total deterministic transition table over a finite set of named states, a finite tuple of Boolean observations of the plant, and a set of absorbing bad monitor states. The public transition table accepts either a mapping or an iterable of `(key, destination)` pairs. A repeated key in a pair iterable is rejected. A mapping cannot reveal keys already overwritten when it was built.
+
+The product is an ordinary `Model`:
+
+- The initial observation of each plant initial state is consumed once. The monitor's pre-observation state is not an extra time step.
+- Each plant command updates the monitor from the observation of the successor state. Observation predicates are evaluated by substituting the command's simultaneous updates.
+- When no plant command is enabled, the existing implicit stutter is kept and the monitor still observes the stuttered state.
+- A monitor bad state, or the plant's own bad predicate, is a bad product state.
+- Generated product command names are `c{i}__q{state}__{bits}`. The index `i` is the plant command's position, and the synthetic stutter takes the next index. Names do not depend on the plant command's own name.
+
+Required monitored products: a traffic-light history property (every red phase is immediately preceded by yellow) and an authentication property (withdrawal is allowed only after a successful PIN earlier in the history). Both have a safe and an unsafe plant. The symbolic fixed-point and counterexample algorithms stay unchanged.
+
 ---
 
 ## 6. OxiDD API Integration Strategy
@@ -560,6 +586,29 @@ Optional extension: compare two **fixed** variable orders (interleaved vs all-cu
 ### Optional — Counterexample
 
 Only after M5: produce a real violating trace using symbolic layers/predecessors or the independently checked explicit algorithm (state which). Never claim a trace was produced by the symbolic engine if it came from BFS.
+
+### M7 — Traffic light and railroad crossing
+
+**Status:** Implemented and merged. Detailed baseline: [issue #69](https://github.com/hirouva/ua-specification-and-verification/issues/69).
+
+- [x] Add the three-lamp traffic models, including the safe cycle and the faulty dark and overlap variants, with bad meaning not exactly one lamp on.
+- [x] Add the textbook railroad crossing and a corrected variant that removes the three transitions of the unsafe prefix.
+- [x] Register the models for the existing CLI and check them with the existing explicit and symbolic engines.
+- [x] Keep the symbolic fixed-point and counterexample code independent of model names.
+
+**Exit criterion:** The same invariant checker decides both case studies, and the railroad counterexample matches the textbook prefix length.
+
+### M8 — History-dependent regular safety
+
+**Status:** Implemented and merged. Detailed baseline: [issue #70](https://github.com/hirouva/ua-specification-and-verification/issues/70).
+
+- [x] Accept a user-defined total deterministic finite monitor, including a mapping or a pair iterable as its transition table.
+- [x] Build a product model that preserves plant nondeterminism, simultaneous updates, and implicit stutter, and that observes the initial state once and each successor state on the transition into it.
+- [x] Name generated product commands by index so a plant command named `stutter` or `c0` cannot collide.
+- [x] Reduce monitor violations to ordinary bad-state reachability and reuse the existing symbolic checker and shortest counterexample.
+- [x] Check the traffic-light history property and the PIN-before-withdrawal property, each in a safe and an unsafe plant.
+
+**Exit criterion:** Regular safety of those history properties is decided by the unchanged BDD invariant checker on the product model.
 
 ---
 
