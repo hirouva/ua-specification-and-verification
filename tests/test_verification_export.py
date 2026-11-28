@@ -287,6 +287,97 @@ def test_export_command_returns_the_export_status(tmp_path: Path, monkeypatch) -
     assert status == 1
 
 
+_REPORT_HEADINGS = (
+    "## Summary of verified safety properties",
+    "## Results",
+    "## Comparison of explicit BFS and symbolic BDD",
+    "## Selected counterexamples",
+    "## Milestone 7",
+    "## Milestone 8",
+    "## Limitations",
+)
+
+
+def test_report_headings_and_table_cells_match_the_csv_row(tmp_path: Path) -> None:
+    csv_path = tmp_path / "safety.csv"
+    json_path = tmp_path / "counterexamples.json"
+    markdown_path = tmp_path / "verification_results.md"
+
+    status = export_safety_results(
+        csv_path,
+        json_path,
+        markdown_path=markdown_path,
+    )
+
+    assert status == 0
+    report = markdown_path.read_text()
+    for heading in _REPORT_HEADINGS:
+        assert heading in report
+    assert "state invariant" in report
+    assert "bad condition on the current state" in report
+    assert "history-dependent regular safety" in report
+    assert "finite-state monitor" in report
+    assert "modeled transition systems" in report
+    assert "real-world implementation" in report
+    assert "not fully successful" not in report
+    row = next(item for item in _rows(csv_path) if item["model"] == "mutex-unsafe")
+    table_row = next(
+        line for line in report.splitlines() if line.startswith("| mutex-unsafe |")
+    )
+    for column in (
+        "milestone",
+        "safety_property",
+        "explicit_verdict",
+        "symbolic_verdict",
+        "explicit_reachable_state_count",
+        "symbolic_reachable_state_count",
+        "cross_check_status",
+        "counterexample_exists",
+        "counterexample_length",
+    ):
+        assert row[column] in table_row
+    documents = json.loads(json_path.read_text())
+    for name in (
+        "mutex-unsafe",
+        "railroad-textbook",
+        "traffic-history-unsafe",
+        "auth-history-unsafe",
+    ):
+        assert f"### {name}" in report
+        document = next(item for item in documents if item["model"] == name)
+        assert str(document["trace"][0]) in report or _assignment_text(document["trace"][0]) in report
+
+
+def test_unsuccessful_report_states_the_reasons(tmp_path: Path) -> None:
+    csv_path = tmp_path / "safety.csv"
+    json_path = tmp_path / "counterexamples.json"
+    markdown_path = tmp_path / "verification_results.md"
+
+    def explicit_check(model: Model, **_kwargs: object) -> Verdict:
+        raise RuntimeError("explicit exploded")
+
+    status = export_safety_results(
+        csv_path,
+        json_path,
+        catalog=(_mutex_entry("mutex-safe", mutex_safe),),
+        explicit_check=explicit_check,
+        symbolic_check=_pass_symbolic,
+        shortest_counterexample=_no_trace,
+        cross_check=_agree,
+        markdown_path=markdown_path,
+    )
+
+    assert status == 1
+    report = markdown_path.read_text()
+    assert "The verification run was not fully successful." in report
+    assert "explicit exploded" in report
+    assert "ERROR" in report
+
+
+def _assignment_text(state: dict[str, int]) -> str:
+    return ", ".join(f"{name}={bit}" for name, bit in state.items())
+
+
 def test_report_writer_is_optional(tmp_path: Path) -> None:
     csv_path = tmp_path / "safety.csv"
     json_path = tmp_path / "counterexamples.json"
