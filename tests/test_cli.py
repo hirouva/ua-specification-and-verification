@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from railroad_state import decode_railroad_state
 from test_symbolic_counterexample import _holds
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,14 +50,6 @@ def test_check_railroad_corrected_explicit_reports_pass() -> None:
     assert result.stdout == "PASS\n"
 
 
-def _railroad_state(state: tuple[int, ...]) -> tuple[str, int, str]:
-    train_b0, train_b1, ctl_b0, ctl_b1, gate_up = state
-    train = {(0, 0): "far", (0, 1): "near", (1, 0): "in", (1, 1): "11"}[(train_b0, train_b1)]
-    controller = {(0, 0): 0, (0, 1): 1, (1, 0): 2, (1, 1): 3}[(ctl_b0, ctl_b1)]
-    gate = "up" if gate_up else "down"
-    return (train, controller, gate)
-
-
 def test_check_railroad_textbook_both_reports_fail_and_the_unsafe_prefix() -> None:
     result = _run("check", "railroad-textbook", "--engine", "both")
     lines = result.stdout.splitlines()
@@ -65,7 +58,7 @@ def test_check_railroad_textbook_both_reports_fail_and_the_unsafe_prefix() -> No
     assert lines[0] == "FAIL"
     assert "PASS" not in result.stdout
     assert "Engines agree: YES" in lines
-    assert tuple(_railroad_state(state) for state in _printed_trace(result.stdout)) == (
+    assert tuple(decode_railroad_state(state) for state in _printed_trace(result.stdout)) == (
         ("far", 0, "up"),
         ("near", 1, "up"),
         ("in", 1, "up"),

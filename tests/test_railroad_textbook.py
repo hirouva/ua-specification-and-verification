@@ -15,6 +15,7 @@ from bdd_smc.fixtures import NAMED_MODELS
 from bdd_smc.model import Model
 from bdd_smc.symbolic import check as symbolic_check
 from bdd_smc.symbolic import shortest_counterexample
+from railroad_state import decode_railroad_state
 
 Tuple = tuple[str, int, str]
 
@@ -62,14 +63,6 @@ def _model() -> Model:
     return NAMED_MODELS["railroad-textbook"]()
 
 
-def _decode(state: tuple[int, ...]) -> Tuple:
-    train_b0, train_b1, ctl_b0, ctl_b1, gate_up = state
-    train = {(0, 0): "far", (0, 1): "near", (1, 0): "in", (1, 1): "11"}[(train_b0, train_b1)]
-    controller = {(0, 0): 0, (0, 1): 1, (1, 0): 2, (1, 1): 3}[(ctl_b0, ctl_b1)]
-    gate = "up" if gate_up else "down"
-    return (train, controller, gate)
-
-
 def _action(command_name: str) -> str:
     action, _source = command_name.split("_", 1)
     return action
@@ -92,11 +85,11 @@ def _reachable_graph(
     model: Model,
 ) -> tuple[frozenset[Tuple], frozenset[tuple[Tuple, str, Tuple]]]:
     verdict = explicit_check(model)
-    states = frozenset(_decode(state) for state in verdict.reachable)
+    states = frozenset(decode_railroad_state(state) for state in verdict.reachable)
     moves: set[tuple[Tuple, str, Tuple]] = set()
     for state in verdict.reachable:
         for action, nxt in _labeled_moves(model, state):
-            moves.add((_decode(state), action, _decode(nxt)))
+            moves.add((decode_railroad_state(state), action, decode_railroad_state(nxt)))
     return states, frozenset(moves)
 
 
@@ -147,7 +140,7 @@ def test_both_engines_fail_on_the_published_shortest_prefix() -> None:
     assert _bfs_shortest_length(model) == 2
     assert trace is not None
     assert len(trace) - 1 == 2
-    assert tuple(_decode(state) for state in trace) == (
+    assert tuple(decode_railroad_state(state) for state in trace) == (
         ("far", 0, "up"),
         ("near", 1, "up"),
         ("in", 1, "up"),

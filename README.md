@@ -92,14 +92,6 @@ The railroad textbook graph is Figure 2.16 of Baier and Katoen, transcribed in t
 
 `traffic-safe` is the one-lamp cycle. `traffic-dark` reaches all lamps off in one step. `traffic-overlap` reaches red and yellow together. The textbook railroad fails on the prefix `(far, 0, up) -> (near, 1, up) -> (in, 1, up)`. The corrected model passes.
 
-```bash
-python -m bdd_smc check traffic-safe --engine both
-python -m bdd_smc check traffic-dark --engine symbolic
-python -m bdd_smc check traffic-overlap --engine symbolic
-python -m bdd_smc check railroad-textbook --engine symbolic
-python -m bdd_smc check railroad-corrected --engine both
-```
-
 ## Timing boundaries
 
 These names are the columns in `experiments/results/toggle.csv`. They are not two views of one clock.

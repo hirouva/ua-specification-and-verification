@@ -12,6 +12,7 @@ from bdd_smc.fixtures import NAMED_MODELS
 from bdd_smc.model import Model
 from bdd_smc.symbolic import check as symbolic_check
 from bdd_smc.symbolic import shortest_counterexample
+from railroad_state import decode_railroad_state
 
 Tuple = tuple[str, int, str]
 
@@ -72,20 +73,10 @@ def _encode(state: Tuple) -> tuple[int, ...]:
     return (train_b0, train_b1, ctl_b0, ctl_b1, gate_up)
 
 
-def _decode(state: tuple[int, ...]) -> Tuple:
-    train_b0, train_b1, ctl_b0, ctl_b1, gate_up = state
-    train = {(0, 0): "far", (0, 1): "near", (1, 0): "in", (1, 1): "11"}[
-        (train_b0, train_b1)
-    ]
-    controller = {(0, 0): 0, (0, 1): 1, (1, 0): 2, (1, 1): 3}[(ctl_b0, ctl_b1)]
-    gate = "up" if gate_up else "down"
-    return (train, controller, gate)
-
-
 def test_safe_cycle_is_reachable_and_both_engines_pass() -> None:
     model = _model()
     verdict = explicit_check(model)
-    reachable = {_decode(state) for state in verdict.reachable}
+    reachable = {decode_railroad_state(state) for state in verdict.reachable}
 
     assert explicit_check(model).result == "PASS"
     assert symbolic_check(model).result == "PASS"
@@ -94,7 +85,7 @@ def test_safe_cycle_is_reachable_and_both_engines_pass() -> None:
     assert ("11", 0, "up") not in reachable
 
     encoded = _encode(SAFE_CYCLE[0])
-    assert _decode(encoded) in reachable
+    assert decode_railroad_state(encoded) in reachable
     for source, target in zip(SAFE_CYCLE, SAFE_CYCLE[1:]):
         assert _encode(target) in model.successors(_encode(source))
         assert target in reachable
@@ -102,7 +93,7 @@ def test_safe_cycle_is_reachable_and_both_engines_pass() -> None:
 
 def test_only_the_three_named_transitions_are_removed() -> None:
     model = _model()
-    reachable_sources = {_decode(state) for state in explicit_check(model).reachable}
+    reachable_sources = {decode_railroad_state(state) for state in explicit_check(model).reachable}
 
     for source, target in REMOVED:
         assert _encode(target) not in model.successors(_encode(source))
