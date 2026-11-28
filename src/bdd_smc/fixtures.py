@@ -95,7 +95,7 @@ _RAILROAD_VARIABLES = ("train_b0", "train_b1", "ctl_b0", "ctl_b1", "gate_up")
 _TRAIN_CODE = {"far": (0, 0), "near": (0, 1), "in": (1, 0)}
 _CONTROLLER_CODE = {0: (0, 0), 1: (0, 1), 2: (1, 0), 3: (1, 1)}
 
-# One row of RAILROAD_FIGURE_2_16_TRANSITIONS.md. The initial-state marker is
+# One row of reference/RAILROAD_FIGURE_2_16_TRANSITIONS.md. The initial-state marker is
 # not a row.
 _TEXTBOOK_RAILROAD_ROWS: tuple[tuple[tuple[str, int, str], str, tuple[str, int, str]], ...] = (
     (("far", 0, "up"), "approach", ("near", 1, "up")),

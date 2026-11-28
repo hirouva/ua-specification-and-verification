@@ -61,7 +61,7 @@ The symbolic checker compiles the initial condition, the bad predicate, and the 
 
 `--engine both` runs both checkers on the same model and reports agreement of the verdict and of the reached assignments.
 
-A step-by-step account of the image, the rename from next-state variables back to current-state variables, and the fixed point is in `docs/algorithm_explained.md`. An executed walkthrough that calls the public checkers is in `notebooks/walkthrough.ipynb`. The longer mathematical companion, with textbook section pointers, is `BDD_THEORY_NOTES.md`.
+A step-by-step account of the image, the rename from next-state variables back to current-state variables, and the fixed point is in `docs/algorithm_explained.md`. An executed walkthrough that calls the public checkers is in `notebooks/walkthrough.ipynb`. The longer mathematical companion, with textbook section pointers, is `reference/BDD_THEORY_NOTES.md`.
 
 ## Mutex verdicts
 
@@ -168,7 +168,7 @@ OxiDD is the decision-diagram engine:
 - Python package: [`oxidd` 0.13.0 on PyPI](https://pypi.org/project/oxidd/0.13.0/)
 - N. Husung, C. Dubslaff, H. Hermanns, and M. A. Köhl, *OxiDD: A Safe, Concurrent, Modular, and Performant Decision Diagram Framework in Rust*, TACAS 2024.
 
-Christel Baier and Joost-Pieter Katoen, *Principles of Model Checking* (MIT Press, 2008). The sections used in `BDD_THEORY_NOTES.md`, by printed page (not the PDF viewer’s page number):
+Christel Baier and Joost-Pieter Katoen, *Principles of Model Checking* (MIT Press, 2008). The sections used in `reference/BDD_THEORY_NOTES.md`, by printed page (not the PDF viewer’s page number):
 
 - §2.1, transition systems, printed pp. 19–35
 - §3.3, invariants and safety properties, printed pp. 107–119

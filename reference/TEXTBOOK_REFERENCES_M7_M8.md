@@ -3,8 +3,8 @@
 **Project:** BDD-Based Symbolic Model Checking for Safety Properties  
 **Reference:** Christel Baier and Joost-Pieter Katoen, *Principles of Model Checking*, MIT Press, 2008.  
 **Status:** Source-checked notes for the coding agent; **not** an implementation specification.  
-**Repository destination:** `TEXTBOOK_REFERENCES_M7_M8.md`.  
-**Related files:** `SPEC.md`, `BDD_THEORY_NOTES.md`. The milestone specifications are closed issues: [Milestone 7](https://github.com/hirouva/ua-specification-and-verification/issues/69) and [Milestone 8](https://github.com/hirouva/ua-specification-and-verification/issues/70).
+**Repository destination:** `reference/TEXTBOOK_REFERENCES_M7_M8.md`.  
+**Related files:** `SPEC.md`, `reference/BDD_THEORY_NOTES.md`. The milestone specifications are closed issues: [Milestone 7](https://github.com/hirouva/ua-specification-and-verification/issues/69) and [Milestone 8](https://github.com/hirouva/ua-specification-and-verification/issues/70).
 
 ## How to use this file
 
@@ -133,7 +133,7 @@ Here `n` is a nonnegative integer; `pay` is a coin event and `drink` is a dispen
 
 ## 7. Reading order for the implementation
 
-**M7:** Example 3.23 (pp. 112-113) -> Example 2.30 and Figures 2.15-2.16 (pp. 51-54) -> invariant checking §3.3.1 (pp. 107-110) -> existing `BDD_THEORY_NOTES.md` / §6.7.
+**M7:** Example 3.23 (pp. 112-113) -> Example 2.30 and Figures 2.15-2.16 (pp. 51-54) -> invariant checking §3.3.1 (pp. 107-110) -> existing `reference/BDD_THEORY_NOTES.md` / §6.7.
 
 **M8:** Definition 3.22 (p. 112) -> Example 4.14 (p. 162) -> Definition 4.16 (p. 165) -> Theorem 4.19 (p. 167) -> Example 4.21 and Algorithm 5 (pp. 168-169) -> §6.7 (pp. 381-421).
 
