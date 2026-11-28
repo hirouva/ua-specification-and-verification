@@ -92,6 +92,46 @@ The railroad textbook graph is Figure 2.16 of Baier and Katoen, transcribed in t
 
 `traffic-safe` is the one-lamp cycle. `traffic-dark` reaches all lamps off in one step. `traffic-overlap` reaches red and yellow together. The textbook railroad fails on the prefix `(far, 0, up) -> (near, 1, up) -> (in, 1, up)`. The corrected model passes.
 
+## Milestone 8 monitored products
+
+Four more names are ordinary models in `list-models`. Each one is already the compiled product of a plant and a deterministic monitor. The CLI still prints raw Boolean tuples. The plant bits come first; the monitor bits are appended. The decoding, the projected failing traces, and the textbook pages are in `docs/monitor_safety.md`.
+
+| Model | Verdict |
+|---|---|
+| `traffic-history-safe` | `PASS` |
+| `traffic-history-unsafe` | `FAIL` |
+| `auth-history-safe` | `PASS` |
+| `auth-history-unsafe` | `FAIL` |
+
+```bash
+python -m bdd_smc check traffic-history-safe --engine both
+python -m bdd_smc check traffic-history-unsafe --engine both
+python -m bdd_smc check auth-history-safe --engine both
+python -m bdd_smc check auth-history-unsafe --engine both
+```
+
+A passing check prints `PASS` and `Engines agree: YES`, and no trace. `traffic-history-unsafe` prints:
+
+```text
+FAIL
+Engines agree: YES
+(0, 0, 1, 0, 0) -> (1, 0, 0, 0, 1)
+```
+
+Those five bits are `(red, yellow, green, traffic_b0, traffic_b1)`. The projection is green with `NO_PREVIOUS_YELLOW`, then red with `BAD`. The plant behind that name still has exactly one lamp on in every reachable state, so the Milestone 7 one-lamp invariant would pass. The product fails because red was not immediately preceded by yellow (Example 3.23, printed pp. 112–113).
+
+`auth-history-unsafe` prints:
+
+```text
+FAIL
+Engines agree: YES
+(0, 0, 0, 0) -> (0, 1, 0, 1)
+```
+
+Those four bits are `(pin_ok, withdraw, pin_b0, pin_b1)`. The projection is idle and `NOT_AUTHENTICATED`, then a withdrawal with `pin_ok` still false and the monitor in `BAD`.
+
+The monitors are finite and deterministic. There is no LTL translation and no check of an unbounded coin balance (Example 4.15, printed p. 163). The product grows with the monitor states, the observation patterns, and the plant commands. Bad prefixes, the product with the initial observation, and the reduction to an invariant are Definition 3.22 (printed p. 112), Definition 4.16 (printed p. 165), and Theorem 4.19 with Algorithm 5 (printed pp. 167 and 169). Section 6.7 (printed pp. 381–421) is the finite Boolean encoding; this checker still walks forward, not by the textbook’s backward preimage.
+
 ## Timing boundaries
 
 These names are the columns in `experiments/results/toggle.csv`. They are not two views of one clock.
@@ -117,7 +157,7 @@ The project virtualenv (`.venv`, Python 3.11.7) ran the suite.
 .venv/bin/python -m pytest -q
 ```
 
-Observed result: `120 passed in 17.43s`.
+Observed result: `172 passed in 20.35s`.
 
 ## References
 
