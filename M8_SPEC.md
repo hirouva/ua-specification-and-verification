@@ -1,11 +1,11 @@
 # M8 Specification — History-Dependent Regular Safety with Finite Monitors and BDDs
 
 **Status:** Draft for `/grill-me` review and subsequent `/to-spec` implementation issue  
-**Repository destination:** `specs/M8_SPEC.md`  
+**Repository destination:** `M8_SPEC.md`  
 **Depends on:** M7 complete, tested, merged  
 **Project:** BDD-Based Symbolic Model Checking for Safety Properties  
 **Authoritative contracts:** `SPEC.md`, existing `Model` / `GuardedCommand` semantics, M1–M7 test suite  
-**Textbook references:** `docs/TEXTBOOK_REFERENCES_M7_M8.md`, especially §4.2.2 and §6.7.
+**Textbook references:** `TEXTBOOK_REFERENCES_M7_M8.md`, especially §4.2.2 and §6.7.
 
 ## 0. Project objective and promised capability
 
@@ -493,7 +493,7 @@ The existing checker core and OxiDD calls should be reused without modifications
 
 ## 11. Agent workflow and review policy
 
-1. Read `SPEC.md`, `BDD_THEORY_NOTES.md`, `docs/TEXTBOOK_REFERENCES_M7_M8.md`, `specs/M7_SPEC.md`, and this file.
+1. Read `SPEC.md`, `BDD_THEORY_NOTES.md`, `TEXTBOOK_REFERENCES_M7_M8.md`, `M7_SPEC.md`, and this file.
 2. Confirm M7 is merged; **do not start M8 otherwise**.
 3. Use `/grill-me` for only genuinely unresolved implementation choices (e.g. representation of monitor transitions/bit names). The **initial observation rule and target-observation rule are NOT optional choices**; they follow the textbook product semantics.
 4. Use `/to-spec` to turn this baseline into a detailed reviewed implementation issue before coding.

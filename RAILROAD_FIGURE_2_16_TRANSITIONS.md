@@ -70,7 +70,7 @@ Another bad reachable state is `(in, 0, up)`, which is reached through a longer 
 
 ## Boolean encoding for the project
 
-Use the existing proposed 5 Boolean variables, with the ordering defined in `specs/M7_SPEC.md`:
+Use the existing proposed 5 Boolean variables, with the ordering defined in `M7_SPEC.md`:
 
 - Train: `far = 00`, `near = 01`, `in = 10`; `11` is invalid.
 - Controller: `0 = 00`, `1 = 01`, `2 = 10`, `3 = 11`.

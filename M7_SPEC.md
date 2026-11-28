@@ -1,11 +1,11 @@
 # M7 Specification — Textbook-Based Invariant Safety Case Studies
 
 **Status:** Draft for `/grill-me` review, then `/to-spec` / issue-based implementation  
-**Repository destination:** `specs/M7_SPEC.md`  
+**Repository destination:** `M7_SPEC.md`  
 **Project:** BDD-Based Symbolic Model Checking for Safety Properties  
 **Prerequisite:** M1–M6 completed, tests passing  
 **Authoritative existing contract:** `SPEC.md` and the existing Python `Model` / `GuardedCommand` / checking API  
-**Textbook provenance:** `docs/TEXTBOOK_REFERENCES_M7_M8.md`  
+**Textbook provenance:** `TEXTBOOK_REFERENCES_M7_M8.md`  
 **M8 dependency:** M7 must be complete before M8 begins.
 
 ## 0. Purpose and boundary
@@ -148,7 +148,7 @@ This totals **5 Boolean state variables**, with at most 32 encoded assignments. 
 4. Ensure the three-state unsafe prefix above is reachable; the expected **shortest** route to `Bad` is two transitions if no other bad state is reached sooner.
 5. Use the very same state encoding and `Bad` formula in the corrected variant.
 
-**Do not** fabricate a transition table from incomplete recollection. If the source diagram is not available to the implementer, pause *that source-reconstruction step* and flag it. The file `docs/TEXTBOOK_REFERENCES_M7_M8.md` supplies pinpoint references, not a full transcription of Figure 2.16.
+**Do not** fabricate a transition table from incomplete recollection. If the source diagram is not available to the implementer, pause *that source-reconstruction step* and flag it. The file `TEXTBOOK_REFERENCES_M7_M8.md` supplies pinpoint references, not a full transcription of Figure 2.16.
 
 ### 4.3 Required fixtures
 
@@ -237,7 +237,7 @@ Document the state-variable order, decode raw bit tuples in an accompanying tabl
 
 ## 9. Agent workflow
 
-1. Read `SPEC.md`, `BDD_THEORY_NOTES.md`, and `docs/TEXTBOOK_REFERENCES_M7_M8.md`.
+1. Read `SPEC.md`, `BDD_THEORY_NOTES.md`, and `TEXTBOOK_REFERENCES_M7_M8.md`.
 2. Use `/grill-me` **only for real unresolved choices** (especially railroad source reconstruction and exact variant behavior). Do not repeatedly ask about already-defined defaults.
 3. Create/review an implementation issue/spec with `/to-spec`, reconciling it with this document; **this file is the milestone baseline**, not permission to silently override `SPEC.md`.
 4. Implement M7 in small tested steps.

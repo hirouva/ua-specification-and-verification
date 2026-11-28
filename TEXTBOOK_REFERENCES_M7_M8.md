@@ -3,8 +3,8 @@
 **Project:** BDD-Based Symbolic Model Checking for Safety Properties  
 **Reference:** Christel Baier and Joost-Pieter Katoen, *Principles of Model Checking*, MIT Press, 2008.  
 **Status:** Source-checked notes for the coding agent; **not** an implementation specification.  
-**Repository destination:** `docs/TEXTBOOK_REFERENCES_M7_M8.md`.  
-**Related files:** `SPEC.md`, `BDD_THEORY_NOTES.md`, `specs/M7_SPEC.md`, `specs/M8_SPEC.md`.
+**Repository destination:** `TEXTBOOK_REFERENCES_M7_M8.md`.  
+**Related files:** `SPEC.md`, `BDD_THEORY_NOTES.md`, `M7_SPEC.md`, `M8_SPEC.md`.
 
 ## How to use this file
 
