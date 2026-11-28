@@ -49,6 +49,36 @@ def test_check_railroad_corrected_explicit_reports_pass() -> None:
     assert result.stdout == "PASS\n"
 
 
+def _railroad_state(state: tuple[int, ...]) -> tuple[str, int, str]:
+    train_b0, train_b1, ctl_b0, ctl_b1, gate_up = state
+    train = {(0, 0): "far", (0, 1): "near", (1, 0): "in", (1, 1): "11"}[(train_b0, train_b1)]
+    controller = {(0, 0): 0, (0, 1): 1, (1, 0): 2, (1, 1): 3}[(ctl_b0, ctl_b1)]
+    gate = "up" if gate_up else "down"
+    return (train, controller, gate)
+
+
+def test_check_railroad_textbook_both_reports_fail_and_the_unsafe_prefix() -> None:
+    result = _run("check", "railroad-textbook", "--engine", "both")
+    lines = result.stdout.splitlines()
+
+    assert result.returncode == 0
+    assert lines[0] == "FAIL"
+    assert "PASS" not in result.stdout
+    assert "Engines agree: YES" in lines
+    assert tuple(_railroad_state(state) for state in _printed_trace(result.stdout)) == (
+        ("far", 0, "up"),
+        ("near", 1, "up"),
+        ("in", 1, "up"),
+    )
+
+
+def test_check_railroad_corrected_both_reports_pass_without_a_counterexample() -> None:
+    result = _run("check", "railroad-corrected", "--engine", "both")
+
+    assert result.returncode == 0
+    assert result.stdout == "PASS\nEngines agree: YES\n"
+
+
 def test_check_mutex_safe_explicit_reports_pass() -> None:
     result = _run("check", "mutex-safe", "--engine", "explicit")
 
