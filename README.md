@@ -51,6 +51,15 @@ python -m bdd_smc benchmark toggle --sizes 4,6,8,10,12 --out experiments/results
 
 That command repeats the Milestone 4 protocol. The numbers already committed are the ones the documents quote. See `experiments/toggle.md`.
 
+The presentation export writes the safety CSV, the symbolic counterexamples, and the Markdown report from one run of the public checkers. The report is [docs/verification_results.md](docs/verification_results.md). Regenerate all three with:
+
+```bash
+python -m bdd_smc export-safety \
+  --csv experiments/results/safety-verification.csv \
+  --json experiments/results/safety-counterexamples.json \
+  --markdown docs/verification_results.md
+```
+
 ## Architecture
 
 A model is a list of Boolean variables, an initial condition, a bad predicate, and guarded commands. Each command has a guard on the current state and an update. Variables the command does not assign stay unchanged (the frame condition).

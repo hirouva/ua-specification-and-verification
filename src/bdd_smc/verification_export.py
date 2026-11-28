@@ -1,8 +1,7 @@
 """Export safety verdicts and validated symbolic counterexamples.
 
 The public seam is ``export_safety_results``. It runs the supplied checkers
-on a fixed catalog and writes the CSV and JSON artifacts. A Markdown report
-writer can be passed in later; this module does not generate one.
+on a fixed catalog and writes the CSV, JSON, and Markdown report.
 """
 
 from __future__ import annotations
@@ -129,11 +128,13 @@ def export_safety_results(
     report_writer: Callable | None = None,
     state_limit: int = 4096,
 ) -> int:
-    """Check each catalog model and write the CSV and JSON files.
+    """Check each catalog model and write the CSV, JSON, and optional report.
 
     Returns 0 when every row is a clean agreement, and 1 when any model
     errors, the engines disagree, a symbolic failure has no validated trace,
     or writing a file fails. Later models still run after one model fails.
+    When ``markdown_path`` is set and ``report_writer`` is omitted, the
+    presentation report is written from these same rows and traces.
     """
     entries = tuple(default_catalog() if catalog is None else catalog)
     rows: list[dict[str, str]] = []
@@ -155,8 +156,9 @@ def export_safety_results(
     try:
         _write_csv(csv_path, rows)
         _write_json(json_path, documents)
-        if markdown_path is not None and report_writer is not None:
-            report_writer(markdown_path, rows, documents)
+        if markdown_path is not None:
+            writer = report_writer or _write_markdown
+            writer(markdown_path, rows, documents)
     except OSError:
         return 1
     return 1 if failed else 0
@@ -355,3 +357,150 @@ def _write_csv(path: Path, rows: Sequence[Mapping[str, str]]) -> None:
 def _write_json(path: Path, documents: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(documents, indent=2) + "\n")
+
+
+def _write_markdown(path: Path, rows: Sequence[Mapping[str, str]], documents: Sequence[Mapping]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    by_model = {str(document["model"]): document for document in documents}
+    lines = [
+        "# Safety verification results",
+        "",
+        "## Summary of verified safety properties",
+        "",
+        "Each row is one named model checked by the public explicit and symbolic engines.",
+        "The safety property is the claim those engines decided.",
+        "",
+    ]
+    seen: set[tuple[str, str]] = set()
+    for row in rows:
+        label = (row["milestone"], row["safety_property"])
+        if label in seen:
+            continue
+        seen.add(label)
+        lines.append(f"- {row['milestone']}: {row['safety_property']}")
+    lines.extend(
+        [
+            "",
+            "## Results",
+            "",
+            _markdown_table(rows),
+            "",
+            "## Comparison of explicit BFS and symbolic BDD",
+            "",
+            _engine_comparison(rows),
+            "",
+            "## Selected counterexamples",
+            "",
+            "The traces below are the validated shortest symbolic counterexamples",
+            "for the unsafe mutex model, the textbook railroad model, and the unsafe",
+            "history-dependent models.",
+            "",
+        ]
+    )
+    for name in (
+        "mutex-unsafe",
+        "railroad-textbook",
+        "traffic-history-unsafe",
+        "auth-history-unsafe",
+    ):
+        lines.append(f"### {name}")
+        lines.append("")
+        document = by_model.get(name)
+        if document is None:
+            lines.append("No validated symbolic counterexample was exported for this model.")
+            lines.append("")
+            continue
+        lines.append(f"Length in transitions: {document['length']}.")
+        lines.append("")
+        for index, state in enumerate(document["trace"]):
+            lines.append(f"{index}. {_assignment_text(state)}")
+        if "plant_trace" in document:
+            lines.append("")
+            lines.append("Plant projection:")
+            for index, state in enumerate(document["plant_trace"]):
+                lines.append(f"{index}. {_assignment_text(state)}")
+            lines.append("")
+            lines.append(
+                "Monitor states: " + " -> ".join(str(name) for name in document["monitor_trace"])
+            )
+        lines.append("")
+    lines.extend(
+        [
+            "## Milestone 7",
+            "",
+            "Milestone 7 shows the same invariant checker on different transition systems.",
+            "The traffic-light models and the railroad models are separate guarded-command",
+            "systems. Both are checked as state invariants: a bad condition on the current state.",
+            "",
+            "## Milestone 8",
+            "",
+            "Milestone 8 checks regular safety by compiling a finite-state monitor into a product",
+            "and then checking that product. The monitor observes the run. The bad condition on",
+            "the product is a monitor state, so the history-dependent property becomes an invariant",
+            "of the product.",
+            "",
+            "## Limitations",
+            "",
+            "A state invariant is a bad condition on the current state. Milestones M1–M7 check",
+            "that kind of property directly. A history-dependent regular safety property needs a",
+            "finite-state monitor: the monitor reads the run, and the checker looks for a bad",
+            "monitor state on the product. Milestone 8 is that second kind of property.",
+            "",
+            "The results apply to the modeled transition systems, not necessarily to a",
+            "real-world implementation.",
+            "",
+        ]
+    )
+    unsuccessful = [
+        row for row in rows if row["cross_check_status"] in {"ERROR", "DISAGREE"}
+    ]
+    if unsuccessful:
+        lines.append("The verification run was not fully successful.")
+        lines.append("")
+        for row in unsuccessful:
+            lines.append(f"- {row['model']}: {row['cross_check_status']}: {row['reason']}")
+        lines.append("")
+    else:
+        lines.append("Every exported row finished with an agreeing verdict.")
+        lines.append("")
+    path.write_text("\n".join(lines))
+
+
+def _engine_comparison(rows: Sequence[Mapping[str, str]]) -> str:
+    if rows and all(row["cross_check_status"] == "AGREE" for row in rows):
+        matched = all(
+            row["explicit_reachable_state_count"] == row["symbolic_reachable_state_count"]
+            for row in rows
+        )
+        counts = (
+            "The explicit reachable-state count matches the symbolic reachable-state count on every row."
+            if matched
+            else "The engines agreed on the verdict. The reachable-state counts are in the table."
+        )
+        return (
+            "Explicit BFS and symbolic BDD agreed on every model in this export. "
+            + counts
+        )
+    return (
+        "Explicit BFS and symbolic BDD did not agree on every model. "
+        "Rows marked ERROR or DISAGREE are listed with their reasons below. "
+        "Do not read those rows as a completed safety verdict."
+    )
+
+
+def _markdown_table(rows: Sequence[Mapping[str, str]]) -> str:
+    header = "| " + " | ".join(CSV_COLUMNS) + " |"
+    separator = "| " + " | ".join("---" for _ in CSV_COLUMNS) + " |"
+    body = [
+        "| " + " | ".join(_cell(row[column]) for column in CSV_COLUMNS) + " |"
+        for row in rows
+    ]
+    return "\n".join([header, separator, *body])
+
+
+def _cell(value: str) -> str:
+    return value.replace("|", "\\|")
+
+
+def _assignment_text(state: Mapping[str, int]) -> str:
+    return ", ".join(f"{name}={bit}" for name, bit in state.items())

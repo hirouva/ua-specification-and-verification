@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     export = subparsers.add_parser("export-safety")
     export.add_argument("--csv", required=True)
     export.add_argument("--json", required=True)
+    export.add_argument("--markdown", default="docs/verification_results.md")
 
     benchmark = subparsers.add_parser("benchmark")
     benchmark_commands = benchmark.add_subparsers(dest="benchmark_target", required=True)
@@ -71,7 +72,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if counts.execution_errors else 0
 
     if args.command == "export-safety":
-        return export_safety_results(Path(args.csv), Path(args.json))
+        return export_safety_results(
+            Path(args.csv),
+            Path(args.json),
+            markdown_path=Path(args.markdown),
+        )
 
     return run_check(args.name, args.engine)
 
