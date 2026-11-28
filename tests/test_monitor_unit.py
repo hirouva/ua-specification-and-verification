@@ -60,6 +60,31 @@ def test_step_does_not_store_a_trace_on_the_monitor() -> None:
     assert monitor.transitions is table
 
 
+def test_a_mapping_and_a_pair_iterable_agree_on_the_table_and_one_step() -> None:
+    table = {
+        ("idle", (0,)): "idle",
+        ("idle", (1,)): "bad",
+        ("bad", (0,)): "bad",
+        ("bad", (1,)): "bad",
+    }
+    from_pairs = _monitor(transitions=tuple(table.items()))
+    from_mapping = _monitor(transitions=table)
+
+    assert dict(from_mapping.transitions) == table
+    assert dict(from_pairs.transitions) == table
+    assert step(from_mapping, "idle", (0,)) == "idle"
+    assert step(from_mapping, "idle", (1,)) == "bad"
+    assert step(from_mapping, "bad", (0,)) == step(from_pairs, "bad", (0,))
+    assert step(from_mapping, "bad", (1,)) == "bad"
+
+
+def test_a_repeated_key_in_a_pair_iterable_is_rejected() -> None:
+    with pytest.raises(MonitorError, match="two next states for one key"):
+        _monitor(
+            transitions=_TRANSITIONS + ((("idle", (0,)), "bad"),),
+        )
+
+
 def test_a_finished_monitor_cannot_be_rewritten() -> None:
     monitor = _monitor()
 
