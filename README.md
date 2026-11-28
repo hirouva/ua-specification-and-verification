@@ -76,6 +76,22 @@ FAIL
 
 `--engine both` prints that same `FAIL`, then `Engines agree: YES`, then the same trace. A `PASS` has no trace.
 
+## Milestone 7 models
+
+Five named models sit beside the mutex fixtures. The traffic commands and the railroad bits are project guarded-command encodings. They are not textbook syntax, and they are not a copy of a textbook figure.
+
+The railroad textbook graph is Figure 2.16 of Baier and Katoen, transcribed in this repository. `railroad-textbook` is the project encoding of that transcription. `railroad-corrected` is a project edit of that encoding. It drops the short unsafe entry, the raise that exposes the second bad state, and that second unsafe entry. It is not a textbook figure. A train can still cross with the gate down.
+
+| Model | Verdict |
+|---|---|
+| `traffic-safe` | `PASS` |
+| `traffic-dark` | `FAIL` |
+| `traffic-overlap` | `FAIL` |
+| `railroad-textbook` | `FAIL` |
+| `railroad-corrected` | `PASS` |
+
+`traffic-safe` is the one-lamp cycle. `traffic-dark` reaches all lamps off in one step. `traffic-overlap` reaches red and yellow together. The textbook railroad fails on the prefix `(far, 0, up) -> (near, 1, up) -> (in, 1, up)`. The corrected model passes.
+
 ## Timing boundaries
 
 These names are the columns in `experiments/results/toggle.csv`. They are not two views of one clock.
@@ -101,7 +117,7 @@ The project virtualenv (`.venv`, Python 3.11.7) ran the suite.
 .venv/bin/python -m pytest -q
 ```
 
-Observed result: `101 passed in 4.65s`.
+Observed result: `120 passed in 17.43s`.
 
 ## References
 

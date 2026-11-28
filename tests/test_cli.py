@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from railroad_state import decode_railroad_state
 from test_symbolic_counterexample import _holds
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +48,28 @@ def test_check_railroad_corrected_explicit_reports_pass() -> None:
 
     assert result.returncode == 0
     assert result.stdout == "PASS\n"
+
+
+def test_check_railroad_textbook_both_reports_fail_and_the_unsafe_prefix() -> None:
+    result = _run("check", "railroad-textbook", "--engine", "both")
+    lines = result.stdout.splitlines()
+
+    assert result.returncode == 0
+    assert lines[0] == "FAIL"
+    assert "PASS" not in result.stdout
+    assert "Engines agree: YES" in lines
+    assert tuple(decode_railroad_state(state) for state in _printed_trace(result.stdout)) == (
+        ("far", 0, "up"),
+        ("near", 1, "up"),
+        ("in", 1, "up"),
+    )
+
+
+def test_check_railroad_corrected_both_reports_pass_without_a_counterexample() -> None:
+    result = _run("check", "railroad-corrected", "--engine", "both")
+
+    assert result.returncode == 0
+    assert result.stdout == "PASS\nEngines agree: YES\n"
 
 
 def test_check_mutex_safe_explicit_reports_pass() -> None:

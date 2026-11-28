@@ -1,6 +1,6 @@
 # Demonstration script
 
-About four minutes if read at a presentation pace. No recording is stored in this repository. Type the commands from the repository root in the core virtual environment (`python -m pip install .`). Jupyter is not required for this script.
+About five minutes if read at a presentation pace. No recording is stored in this repository. Type the commands from the repository root in the core virtual environment (`python -m pip install .`). Jupyter is not required for this script.
 
 ## Commands to type
 
@@ -10,6 +10,10 @@ python -m bdd_smc check mutex-safe --engine both
 python -m bdd_smc check mutex-unsafe --engine explicit
 python -m bdd_smc check mutex-unsafe --engine symbolic
 python -m bdd_smc check mutex-unsafe --engine both
+python -m bdd_smc check traffic-safe --engine both
+python -m bdd_smc check traffic-dark --engine symbolic
+python -m bdd_smc check railroad-textbook --engine symbolic
+python -m bdd_smc check railroad-corrected --engine both
 ```
 
 Leave the plots on screen from the committed files, or open them while speaking:
@@ -37,5 +41,23 @@ FAIL
 ```
 
 Then both engines together: `FAIL`, `Engines agree: YES`, and the same trace. A reachable bad state is a failure for both engines. The explicit runtime, if we were timing it, would be the breadth-first search only. A symbolic run times compilation of the initial condition, `Bad`, and the transition relation in one interval, times the fixed-point iteration through the verdict in another interval, and also records an independent total from the start of compilation through the verdict. Those three numbers are not one measurement printed three ways. The trace is a separate step after the verdict.
+
+The same checker also runs four Milestone 7 models. These are project guarded-command encodings. The textbook does not draw these commands, and the corrected railroad is a project edit, not a textbook figure.
+
+`traffic-safe` is the one-lamp cycle. Both engines print `PASS` and agree. `traffic-dark` keeps that cycle and adds one command from green to every lamp off. The symbolic engine prints `FAIL` and a one-step trace, green on to all lamps off:
+
+```text
+FAIL
+(0, 0, 1) -> (0, 0, 0)
+```
+
+`railroad-textbook` encodes the repository transcription of Figure 2.16. It is not the textbook graph itself. The symbolic engine prints `FAIL`. The printed bits are the unsafe prefix `(far, 0, up) -> (near, 1, up) -> (in, 1, up)`:
+
+```text
+FAIL
+(0, 0, 0, 0, 1) -> (0, 1, 0, 1, 1) -> (1, 0, 0, 1, 1)
+```
+
+`railroad-corrected` is the project edit of that encoding. It still lets a train cross with the gate down, and it drops the short unsafe entry. Both engines print `PASS` and agree. A passing check has no trace. `traffic-overlap` is the red-and-yellow fault. It stays in the README and the tests; this talk does not run it.
 
 The plots are from `toggle_n`, a different model, measured earlier and committed. Each of `n` bits can flip. Every valuation is reachable, so every recorded verdict is `FAIL`, and the finished reachable diagram is the constant true function: one node, from 16 states up to 4096. The runtime plot compares the documented totals. Explicit time is lower at the two smaller sizes; symbolic time is lower at the three larger sizes. The node plot stays flat. That flat line is the size of the answer after the iteration finishes. It is not a receipt for a cheap iteration, and it is not a claim that symbolic checking wins on every model. Only the interleaved variable order was measured. The write-up of those boundaries is `experiments/toggle.md`, and the algorithm on the mutex example is `docs/algorithm_explained.md`.

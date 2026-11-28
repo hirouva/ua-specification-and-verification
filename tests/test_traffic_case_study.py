@@ -12,6 +12,9 @@ import sys
 from collections import deque
 from pathlib import Path
 
+import pytest
+
+from bdd_smc.cross_check import cross_check
 from bdd_smc.explicit import check as explicit_check
 from bdd_smc.expressions import evaluate
 from bdd_smc.fixtures import NAMED_MODELS
@@ -25,6 +28,8 @@ YELLOW = (0, 1, 0)
 RED = (1, 0, 0)
 DARK = (0, 0, 0)
 RED_YELLOW = (1, 1, 0)
+
+TRAFFIC_MODELS = ("traffic-safe", "traffic-dark", "traffic-overlap")
 
 
 def _bad(model, state) -> bool:
@@ -139,3 +144,23 @@ def test_check_command_selects_each_traffic_model_by_name() -> None:
     overlap = _run("check", "traffic-overlap", "--engine", "symbolic")
     assert overlap.returncode == 0
     assert "(0, 0, 1) -> (1, 1, 0)" in overlap.stdout
+
+
+@pytest.mark.parametrize("name", TRAFFIC_MODELS)
+def test_bad_holds_exactly_off_the_three_one_hot_assignments(name: str) -> None:
+    model = NAMED_MODELS[name]()
+    safe = {(1, 0, 0), (0, 1, 0), (0, 0, 1)}
+    bad = {(0, 0, 0), (1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1)}
+
+    for state in safe:
+        assert not _bad(model, state)
+    for state in bad:
+        assert _bad(model, state)
+
+
+@pytest.mark.parametrize("name", TRAFFIC_MODELS)
+def test_cross_check_reports_equal_reachable_sets(name: str) -> None:
+    result = cross_check(NAMED_MODELS[name]())
+
+    assert result.report == "Engines agree: YES"
+    assert result.reachable_states is not None
