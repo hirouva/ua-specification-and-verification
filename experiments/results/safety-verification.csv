@@ -1,0 +1,12 @@
+model,milestone,safety_property,explicit_verdict,symbolic_verdict,explicit_reachable_state_count,symbolic_reachable_state_count,cross_check_status,counterexample_exists,counterexample_length,reason
+mutex-safe,M1-M3,The two processes are never in the critical section at the same time.,PASS,PASS,3,3,AGREE,no,,
+mutex-unsafe,M1-M3,The two processes are never in the critical section at the same time.,FAIL,FAIL,4,4,AGREE,yes,2,
+traffic-safe,M7,Exactly one lamp is on.,PASS,PASS,3,3,AGREE,no,,
+traffic-dark,M7,Exactly one lamp is on.,FAIL,FAIL,4,4,AGREE,yes,1,
+traffic-overlap,M7,Exactly one lamp is on.,FAIL,FAIL,4,4,AGREE,yes,1,
+railroad-textbook,M7,The train is not in the crossing while the gate is up.,FAIL,FAIL,12,12,AGREE,yes,2,
+railroad-corrected,M7,The train is not in the crossing while the gate is up.,PASS,PASS,7,7,AGREE,no,,
+traffic-history-safe,M8,Red is immediately preceded by yellow.,PASS,PASS,3,3,AGREE,no,,
+traffic-history-unsafe,M8,Red is immediately preceded by yellow.,FAIL,FAIL,6,6,AGREE,yes,1,
+auth-history-safe,M8,Withdrawal occurs only after an earlier successful PIN.,PASS,PASS,4,4,AGREE,no,,
+auth-history-unsafe,M8,Withdrawal occurs only after an earlier successful PIN.,FAIL,FAIL,2,2,AGREE,yes,1,
